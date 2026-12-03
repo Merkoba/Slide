@@ -1,9 +1,9 @@
 // vite.config.js
-import { defineConfig } from `vite`
-import path from `node:path`
-import fg from `fast-glob`
+import { defineConfig } from "vite"
+import path from "node:path"
+import fg from "fast-glob"
 // Import the plugin found in the official config
-import bundleAudioWorkletPlugin from `vite-plugin-bundle-audioworklet`
+import bundleAudioWorkletPlugin from "vite-plugin-bundle-audioworklet"
 
 export default defineConfig(() => {
   const project_root = __dirname
