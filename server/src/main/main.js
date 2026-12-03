@@ -65,6 +65,10 @@ App.get_config = async () => {
 }
 
 App.clear_draw_context = () => {
+  if (!DOM.el(`#test-canvas`)) {
+    return
+  }
+
   try {
     cleanupDraw(true)
   }

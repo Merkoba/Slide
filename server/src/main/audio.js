@@ -90,7 +90,11 @@ App.set_panning = (value, delay = 0) => {
 }
 
 App.get_panning = () => {
-  return App.panning.pan.value
+  if (!window.master_fx || !window.master_fx.nodes || !window.master_fx.nodes.panner) {
+    return 0
+  }
+
+  return window.master_fx.nodes.panner.pan.value
 }
 
 App.set_gain = (value) => {
@@ -150,8 +154,10 @@ App.spin_panning = (duration_ms = 2000) => {
 
   // Start spinning fast (4hz) with full depth
   App.start_auto_pan(4, 1.0)
+  clearTimeout(App.spin_panning_timeout)
 
-  setTimeout(() => {
+  App.spin_panning_timeout = setTimeout(() => {
+    App.spin_panning_timeout = undefined
     App.stop_auto_pan()
   }, duration_ms)
 }

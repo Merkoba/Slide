@@ -3,57 +3,82 @@ import {Decoration} from "@codemirror/view"
 import {StateField, StateEffect} from "@codemirror/state"
 
 App.mirror_enabled = true
+App.last_mirror_signature = ``
 
 App.setup_drawer = () => {
   let max_haps = 1000
-  let pending_locations = null
-  let render_frame = null
 
-  let flush_highlights = () => {
-    render_frame = null
-
-    if (!App.editor || !pending_locations) {
-      return
-    }
-
-    App.editor.dispatch({
-      effects: App.set_highlight.of(pending_locations),
-    })
-
-    pending_locations = null
-  }
-
-  // New helper: kills any queued update so it doesn't overwrite a clean
   App.cancel_mirror_render = () => {
-    if (render_frame) {
-      window.cancelAnimationFrame(render_frame)
-      render_frame = null
-    }
-
-    pending_locations = null
+    App.last_mirror_signature = ``
   }
 
   App.drawer = new Drawer((active_haps) => {
-    if (!App.mirror_enabled || (active_haps.length > max_haps)) {
+    if (!App.mirror_enabled || !App.editor || (active_haps.length > max_haps)) {
       return
     }
 
-    let locations = []
+    let doc_length = App.editor.state.doc.length
+
+    if (doc_length === 0) {
+      return
+    }
+
+    let raw_locations = []
 
     for (let hap of active_haps) {
       if (hap.context && hap.context.locations) {
-        locations.push(...hap.context.locations)
+        raw_locations.push(...hap.context.locations)
       }
       else if (hap.context && hap.context.location) {
-        locations.push(hap.context.location)
+        raw_locations.push(hap.context.location)
       }
     }
 
-    pending_locations = locations
+    // Filter invalid spans and deduplicate so identical frames skip CodeMirror dispatch
+    let valid_locations = []
 
-    if (!render_frame) {
-      render_frame = window.requestAnimationFrame(flush_highlights)
+    for (let loc of raw_locations) {
+      if (
+        loc &&
+        (typeof loc.start === `number`) &&
+        (typeof loc.end === `number`) &&
+        (loc.start >= 0) &&
+        (loc.end > loc.start) &&
+        (loc.end <= doc_length)
+      ) {
+        valid_locations.push(loc)
+      }
     }
+
+    valid_locations.sort((a, b) => (a.start - b.start) || (a.end - b.end))
+
+    let locations = []
+    let sig_parts = []
+    let prev_start = -1
+    let prev_end = -1
+
+    for (let loc of valid_locations) {
+      if ((loc.start === prev_start) && (loc.end === prev_end)) {
+        continue
+      }
+
+      prev_start = loc.start
+      prev_end = loc.end
+      locations.push(loc)
+      sig_parts.push(`${loc.start}:${loc.end}`)
+    }
+
+    let signature = sig_parts.join(`,`)
+
+    if (signature === App.last_mirror_signature) {
+      return
+    }
+
+    App.last_mirror_signature = signature
+
+    App.editor.dispatch({
+      effects: App.set_highlight.of(locations),
+    })
   }, [0, 0])
 }
 
@@ -77,8 +102,8 @@ App.setup_strudel_mirror = () => {
 
           let new_marks = effect.value
             .filter(loc => {
-              // Ensure the highlight range fits within the current document
-              return loc.end <= doc_length
+              // Ensure the highlight range is valid and non-empty within the document
+              return loc && (loc.start >= 0) && (loc.end > loc.start) && (loc.end <= doc_length)
             })
             .map(loc => {
               return Decoration.mark({class: `sh-executing`}).range(loc.start, loc.end)
@@ -95,12 +120,8 @@ App.setup_strudel_mirror = () => {
 }
 
 App.clean_mirror = () => {
-  // 1. Cancel the pending frame before cleaning!
-  if (App.cancel_mirror_render) {
-    App.cancel_mirror_render()
-  }
+  App.last_mirror_signature = ``
 
-  // 2. Now it is safe to clear
   if (App.editor) {
     App.editor.dispatch({
       effects: App.set_highlight.of([]),
@@ -125,13 +146,27 @@ App.toggle_mirror = () => {
 }
 
 App.start_drawer = () => {
+  if (!App.mirror_enabled || !App.drawer) {
+    return
+  }
+
   if (!App.draw_started) {
+    App.drawer.lastFrame = null
+    App.drawer.visibleHaps = []
     App.drawer.start(App.scheduler)
     App.draw_started = true
+  }
+  else if (App.scheduler && App.scheduler.pattern) {
+    App.drawer.invalidate(App.scheduler)
   }
 }
 
 App.stop_drawer = () => {
-  App.drawer.stop()
+  if (App.drawer) {
+    App.drawer.stop()
+    App.drawer.lastFrame = null
+    App.drawer.visibleHaps = []
+  }
+
   App.draw_started = false
 }

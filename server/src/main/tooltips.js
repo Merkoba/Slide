@@ -101,20 +101,23 @@ App.register_tooltip = (element) => {
 
   element.dataset.hasCustomTooltip = `true`
 
-  // FIX: Create a reusable trigger that passes the CORRECT element.
-  // We pass { target: element } to mimic an event object, ensuring
-  // App.show_tooltip reads attributes from the container, not a child node.
   let trigger_tooltip = () => {
+    App.tooltip_debouncer.call({target: element})
+  }
+
+  let recover_tooltip = () => {
+    if (App.tooltip_el && (App.tooltip_el.style.display === `block`)) {
+      return
+    }
+
     App.tooltip_debouncer.call({target: element})
   }
 
   // Bind mouseenter (standard)
   DOM.ev(element, `mouseenter`, trigger_tooltip)
 
-  // FIX: Bind mousemove (recovery)
-  // This restarts the timer if it was cancelled by a scroll event
-  // while the mouse is still hovering.
-  DOM.ev(element, `mousemove`, trigger_tooltip)
+  // Recover only if hidden (e.g. cancelled by a scroll while hovering)
+  DOM.ev(element, `mousemove`, recover_tooltip)
 
   DOM.ev(element, `mouseleave`, App.hide_tooltip)
   DOM.ev(element, `mousedown`, App.hide_tooltip)

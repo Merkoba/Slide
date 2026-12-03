@@ -163,6 +163,15 @@ App.uncompress_string = (hash) => {
 }
 
 App.make_control_button = (el, action) => {
+  let stop_repeat = () => {
+    clearTimeout(App.ctrl_btn_interval_delay)
+    clearInterval(App.ctrl_btn_interval)
+    App.ctrl_btn_interval_delay = undefined
+    App.ctrl_btn_interval = undefined
+    window.removeEventListener(`mouseup`, stop_repeat)
+    window.removeEventListener(`blur`, stop_repeat)
+  }
+
   DOM.ev(el, `click`, () => {
     action()
   })
@@ -171,7 +180,15 @@ App.make_control_button = (el, action) => {
     action()
   })
 
-  DOM.ev(el, `mousedown`, () => {
+  DOM.ev(el, `mousedown`, (event) => {
+    if (event.button !== 0) {
+      return
+    }
+
+    stop_repeat()
+    window.addEventListener(`mouseup`, stop_repeat)
+    window.addEventListener(`blur`, stop_repeat)
+
     App.ctrl_btn_interval_delay = setTimeout(() => {
       App.ctrl_btn_interval = setInterval(() => {
         action()
@@ -179,10 +196,8 @@ App.make_control_button = (el, action) => {
     }, App.control_button_delay)
   })
 
-  DOM.ev(el, `mouseup`, () => {
-    clearInterval(App.ctrl_btn_interval)
-    clearInterval(App.ctrl_btn_interval_delay)
-  })
+  DOM.ev(el, `mouseup`, stop_repeat)
+  DOM.ev(el, `mouseleave`, stop_repeat)
 }
 
 App.setup_slider = (el, on_auxclick, on_wheel) => {

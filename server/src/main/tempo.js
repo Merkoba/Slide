@@ -89,7 +89,7 @@ App.update_tempo = (cpm) => {
 App.on_tempo_change = (is_final = false, value_override = undefined) => {
   let source_value = value_override
 
-  if (source_value === null) {
+  if ((source_value === null) || (source_value === undefined)) {
     let slider = App.get_tempo_slider()
     source_value = slider?.value
   }

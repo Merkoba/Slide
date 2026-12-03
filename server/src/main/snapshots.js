@@ -6,7 +6,13 @@ App.max_snapshots = 1000
 App.max_snapshot_title = 500
 App.displayed_snapshots = 100
 
+App.snapshots_db = null
+
 App.init_db = () => {
+  if (App.snapshots_db) {
+    return Promise.resolve(App.snapshots_db)
+  }
+
   return new Promise((resolve, reject) => {
     let request = indexedDB.open(App.db_name, App.db_version)
 
@@ -23,8 +29,19 @@ App.init_db = () => {
     }
 
     request.onsuccess = () => {
-      console.log(`💾 Snapshot saved.`)
-      resolve(request.result)
+      let db = request.result
+
+      db.onversionchange = () => {
+        db.close()
+        App.snapshots_db = null
+      }
+
+      db.onclose = () => {
+        App.snapshots_db = null
+      }
+
+      App.snapshots_db = db
+      resolve(db)
     }
 
     request.onerror = () => {

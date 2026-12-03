@@ -59,6 +59,9 @@ def img_assets(filename: str) -> Response:
 
 @app.route("/config/<path:filename>", methods=["GET"])  # type: ignore
 def config_assets(filename: str) -> Response:
+    if filename != "config.json":
+        return Response("Not found", status=404)
+
     return send_from_directory("config", filename)
 
 
@@ -90,9 +93,15 @@ def songs_assets(filename: str) -> Response:
 @app.route("/song/<path:song_name>", methods=["GET"])  # type: ignore
 def song_shortcut(song_name: str) -> Any:
     """Render HTML page with song name in title and meta tags."""
+    song_display = re.sub(r"_+", " ", song_name).title()
 
-    song_display = re.sub(r"_+", " ", song_name)
-    return render_template("index.html", song_name=song_name, song_display=song_display)
+    return render_template(
+        "index.jinja",
+        song_name=song_name,
+        song_display=song_display,
+        config=utils.CONFIG,
+        commit_hash=utils.COMMIT_HASH,
+    )
 
 
 def main() -> None:

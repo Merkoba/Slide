@@ -847,7 +847,6 @@ a.popup:hover {
 
 .sh-executing {
     outline: 1px solid rgb(176, 176, 176);
-    transition: all 0.1s;
 }
 
 .modal-text-filled {
@@ -870,70 +869,17 @@ a.popup:hover {
 
     /* --- Visual Style --- */
     padding: 6px 10px;
+    border: 2px solid transparent;
     border-radius: 6px;
     font-size: 1rem;
     font-family: sans-serif;
     color: #fff;
     white-space: pre-wrap;
 
-    /* Critical: This contains the effect inside the border */
-    overflow: hidden;
-    background: transparent;
+    background:
+        linear-gradient(#222, #222) padding-box,
+        linear-gradient(135deg, #60719d, #afa2d1, #a15f94, #8caef2, #6ba284) border-box;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-}
-
-/* 1. The Rotating Gradient Layer */
-#custom-tooltip::before {
-    content: "";
-    position: absolute;
-
-    /* Center the spinner perfectly */
-    top: 50%;
-    left: 50%;
-
-    /* Force a PERFECT SQUARE relative to the screen size (vmax).
-     This ensures it is always huge and square, preventing gaps
-     caused by rotating rectangles.
-  */
-    width: 100vmax;
-    height: 100vmax;
-
-    background: conic-gradient(from 0deg,
-            #60719d,
-            #afa2d1,
-            #a15f94,
-            #8caef2,
-            #6ba284);
-
-    /* IMPORTANT: We use a specific animation that preserves
-     the centering translate while rotating.
-  */
-    animation: rotate-border 5s linear infinite;
-    z-index: -2;
-}
-
-/* 2. The Inner Mask (The Background) */
-#custom-tooltip::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    /* Controls border thickness */
-    inset: 2px;
-    /* Matches parent radius slightly smaller for nested look */
-    border-radius: 4px;
-    background: #222;
-}
-
-/* 3. The Animation */
-@keyframes rotate-border {
-    from {
-        /* We must keep the translate to stay centered */
-        transform: translate(-50%, -50%) rotate(0deg);
-    }
-
-    to {
-        transform: translate(-50%, -50%) rotate(360deg);
-    }
 }
 
 .custom-number {

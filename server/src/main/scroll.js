@@ -158,7 +158,7 @@ App.restart_code_scroll = (to_top = true) => {
 
   if (App.code_scroll_active) {
     App.defer_code_scroll(App.code_scroll_song_pause_ms)
-    App.reset_code_scroll_for_content(App.code_scroll_song_pause_ms)
+    App.reset_code_scroll_for_content({scroll_delay_ms: App.code_scroll_song_pause_ms})
   }
 }
 

@@ -39,7 +39,7 @@ INSTRUCTIONS_FILE = os.getenv("INSTRUCTIONS_FILE", "instructions.txt")
 
 ENABLE_AUTO = True
 AUTO_REQUESTED = False
-AUTO_STOP_TIMER = None
+AUTO_STOP_TIMER: threading.Timer | None = None
 AUTO_STOP_DELAY = 30  # minutes
 
 AUTO_METHOD = "astro"  # either 'ai' or 'astro'
@@ -61,6 +61,7 @@ $: note("[a g g f#] ~")
 
 STOP_EVENT = threading.Event()
 ANSWER_LOCK = threading.Lock()
+STATE_LOCK = threading.Lock()
 WORKER_THREAD: threading.Thread | None = None
 STATUS_OBSERVER: Any = None
 HISTORY: list[str] = []
@@ -103,29 +104,31 @@ STRUCTURAL_STRATEGIES = [
 
 @bp.route("/status", methods=["GET"])  # type: ignore
 def get_status() -> Response:
-    """Expose the most recent status as plain text."""
+    """Expose the most recent status as JSON."""
     global AUTO_REQUESTED
     global AUTO_STOP_TIMER
 
     # Heartbeat logic: Reset the timer on every call if auto is enabled.
-    # If this route isn't called for 60 minutes, stop_auto() runs.
-    if ENABLE_AUTO:
-        if AUTO_STOP_TIMER:
-            AUTO_STOP_TIMER.cancel()
-
-        AUTO_STOP_TIMER = threading.Timer(AUTO_STOP_DELAY * 60, stop_auto)
-        AUTO_STOP_TIMER.start()
-
-    if not AUTO_REQUESTED:
+    # If this route isn't called for AUTO_STOP_DELAY minutes, stop_auto() runs.
+    with STATE_LOCK:
         if ENABLE_AUTO:
-            if AUTO_METHOD == "ai":
-                start()
-            elif AUTO_METHOD == "astro":
-                astro.start()
-        else:
-            logging.info("AI interval disabled; worker not started")
+            if AUTO_STOP_TIMER:
+                AUTO_STOP_TIMER.cancel()
 
-        AUTO_REQUESTED = True
+            AUTO_STOP_TIMER = threading.Timer(AUTO_STOP_DELAY * 60, stop_auto)
+            AUTO_STOP_TIMER.daemon = True
+            AUTO_STOP_TIMER.start()
+
+        if not AUTO_REQUESTED:
+            if ENABLE_AUTO:
+                if AUTO_METHOD == "ai":
+                    start()
+                elif AUTO_METHOD == "astro":
+                    astro.start()
+            else:
+                logging.info("AI interval disabled; worker not started")
+
+            AUTO_REQUESTED = True
 
     response = {
         "title": data.beat_title,
@@ -137,10 +140,17 @@ def get_status() -> Response:
 
 def stop_auto() -> None:
     global AUTO_REQUESTED
+    global AUTO_STOP_TIMER
 
-    stop()
-    astro.stop()
-    AUTO_REQUESTED = False
+    with STATE_LOCK:
+        if AUTO_STOP_TIMER:
+            AUTO_STOP_TIMER.cancel()
+            AUTO_STOP_TIMER = None
+
+        stop()
+        astro.stop()
+        AUTO_REQUESTED = False
+
     utils.echo("Auto Stopped.")
 
 
@@ -281,6 +291,8 @@ def start_worker_if_needed() -> None:
     if WORKER_THREAD and WORKER_THREAD.is_alive():
         return
 
+    STOP_EVENT.clear()
+
     WORKER_THREAD = threading.Thread(
         target=background_worker, name="ai-poller", daemon=True
     )
@@ -355,14 +367,21 @@ class StatusFileHandler(FileSystemEventHandler):  # type: ignore
 
 
 def stop() -> None:
-    """Stop the status file fetcher."""
-
+    """Stop the AI worker and status file observer."""
     global STATUS_OBSERVER
+    global WORKER_THREAD
+
+    STOP_EVENT.set()
 
     if STATUS_OBSERVER:
         STATUS_OBSERVER.stop()
         STATUS_OBSERVER.join(timeout=2)
         STATUS_OBSERVER = None
+
+    if WORKER_THREAD and WORKER_THREAD.is_alive():
+        WORKER_THREAD.join(timeout=2)
+
+    WORKER_THREAD = None
 
 
 def load_instructions() -> None:
@@ -436,11 +455,15 @@ def resolve_model_name(raw_name: str) -> str:
 
 
 def shutdown_worker() -> None:
-    STOP_EVENT.set()
-    stop()
+    global AUTO_STOP_TIMER
 
-    if WORKER_THREAD:
-        WORKER_THREAD.join(timeout=2)
+    with STATE_LOCK:
+        if AUTO_STOP_TIMER:
+            AUTO_STOP_TIMER.cancel()
+            AUTO_STOP_TIMER = None
+
+        stop()
+        astro.stop()
 
 
 def start() -> None:

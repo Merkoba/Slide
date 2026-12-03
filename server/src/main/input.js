@@ -366,9 +366,9 @@ App.mirror_input = () => {
 App.glow_input = () => {
   let code_input = App.get_input()
   code_input.classList.add(`glow`)
-  clearTimeout(App.input_grow_timeout)
+  clearTimeout(App.input_glow_timeout)
 
-  App.input_grow_timeout = setTimeout(() => {
+  App.input_glow_timeout = setTimeout(() => {
     code_input.classList.remove(`glow`)
   }, App.input_grow_time)
 }
@@ -376,9 +376,9 @@ App.glow_input = () => {
 App.cursive_input = () => {
   let code_input = App.get_input()
   code_input.classList.add(`cursive`)
-  clearTimeout(App.input_grow_timeout)
+  clearTimeout(App.input_cursive_timeout)
 
-  App.input_grow_timeout = setTimeout(() => {
+  App.input_cursive_timeout = setTimeout(() => {
     code_input.classList.remove(`cursive`)
   }, App.input_grow_time)
 }

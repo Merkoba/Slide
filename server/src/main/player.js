@@ -97,12 +97,19 @@ App.stop_action = () => {
 }
 
 App.stop_strudel = async () => {
+  App.stop_drawer()
+  App.clean_mirror()
   App.clear_draw_context()
   App.scheduler.stop()
   await App.scheduler.setPattern(null)
 
   if (window.clearHydra) {
-    await window.clearHydra()
+    try {
+      await window.clearHydra()
+    }
+    catch (err) {
+      console.warn(`Failed to clear Hydra`, err)
+    }
 
     try {
       window.hush()
@@ -111,9 +118,6 @@ App.stop_strudel = async () => {
       // Hushn't
     }
   }
-
-  App.stop_drawer()
-  App.clean_mirror()
 }
 
 App.pause_action = () => {
@@ -124,6 +128,7 @@ App.pause_action = () => {
   console.info(`🔮 Pause Action`)
   App.set_playing(`paused`)
   App.pause_strudel()
+  App.suspend_audio()
   App.stop_code_scroll()
   App.stop_queue()
 }
@@ -194,17 +199,6 @@ App.load_last_code = () => {
   App.set_input(App.last_code)
 }
 
-App.restart_code_scroll = (to_top = true) => {
-  if (to_top) {
-    App.scroll_input_to_top()
-  }
-
-  if (App.code_scroll_active) {
-    App.defer_code_scroll(App.code_scroll_song_pause_ms)
-    App.reset_code_scroll_for_content(App.code_scroll_song_pause_ms)
-  }
-}
-
 App.init_player = async () => {
   if (App.audio_started) {
     console.info(`Audio already initialized`)
@@ -220,15 +214,15 @@ App.init_player = async () => {
     strudelMini.miniAllStrings()
     let sd = `/samples`
 
-    await registerSynthSounds(),
-    await registerSoundfonts(),
-    await samples(`${sd}/tidal-drum-machines.json`),
-    await samples(`${sd}/piano.json`),
-    await samples(`${sd}/Dirt-Samples.json`),
-    await samples(`${sd}/vcsl.json`),
-    await samples(`${sd}/mridangam.json`),
-    samples(`${sd}/strudel.json`),
-    aliasBank(`${sd}/tidal-drum-machines-alias.json`)
+    await registerSynthSounds()
+    await registerSoundfonts()
+    await samples(`${sd}/tidal-drum-machines.json`)
+    await samples(`${sd}/piano.json`)
+    await samples(`${sd}/Dirt-Samples.json`)
+    await samples(`${sd}/vcsl.json`)
+    await samples(`${sd}/mridangam.json`)
+    await samples(`${sd}/strudel.json`)
+    await aliasBank(`${sd}/tidal-drum-machines-alias.json`)
 
     App.audio_started = true
     App.apply_volume()
@@ -259,7 +253,9 @@ App.run_eval = async (code) => {
         App.seek_offset = now * cps
       }
 
-      App.start_drawer()
+      if (App.mirror_enabled) {
+        App.start_drawer()
+      }
     }
     else {
       App.last_code = ``

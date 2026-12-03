@@ -1,5 +1,7 @@
 App.canvas_effect_time = 3 * 1000
 App.animation_frames = 0
+App.visual_frame_interval = 1000 / 30
+App.visual_last_frame_ts = 0
 
 App.visual_items = [
   {
@@ -85,6 +87,23 @@ App.start_visual = () => {
     DOM.ev(window, `resize`, App.resize_listener)
   }
 
+  if (!App.visual_visibility_listener) {
+    App.visual_visibility_listener = () => {
+      if (document.hidden) {
+        if (App.animation_id) {
+          cancelAnimationFrame(App.animation_id)
+          App.animation_id = null
+        }
+      }
+      else if (![`auto`, `none`].includes(App.visual) && !App.animation_id) {
+        App.visual_last_frame_ts = 0
+        App.animation_id = requestAnimationFrame(App.render_animation)
+      }
+    }
+
+    DOM.ev(document, `visibilitychange`, App.visual_visibility_listener)
+  }
+
   // Trigger initial size
   App.background_canvas.width = window.innerWidth
   App.background_canvas.height = window.innerHeight
@@ -100,6 +119,7 @@ App.apply_visual = (mode) => {
 
   // Fix: Reset frame counter to prevent floating point jitter after long sessions
   App.animation_frames = 0
+  App.visual_last_frame_ts = 0
 
   App.flow_particles = null
   App.bg_orbs = null
@@ -117,7 +137,7 @@ App.apply_visual = (mode) => {
   }
   else {
     App.background_canvas.classList.remove(`under`)
-    App.render_animation()
+    App.animation_id = requestAnimationFrame(App.render_animation)
   }
 }
 
@@ -192,22 +212,30 @@ App.anim_bio_tunnel = (c, w, h, f) => {
   let wave_freq = Math.PI / 8
   let distortion_phase = t * 3
 
-  for (let i = 0; i < 40; i++) {
-    let z = ((i * 20) + (f * 5)) % 1000
-    let scale = 1000 / (z + 10)
+  let max_visible_r = Math.hypot(cx, cy) * 1.25
 
-    if (scale > 20) {
+  for (let i = 0; i < 28; i++) {
+    let z = ((i * 35) + (f * 5)) % 1000
+    let scale = 1000 / (z + 10)
+    let r_base_frame = 200 * scale
+
+    if ((scale > 20) || (r_base_frame > max_visible_r)) {
       continue
     }
 
-    let r_base_frame = 200 * scale
+    let alpha = z / 1000
+
+    if (alpha < 0.02) {
+      continue
+    }
+
     let r_distortion_scale = 20 * scale
 
     c.beginPath()
     c.lineWidth = 2
 
     let hue = (hue_t + (z * 0.5)) % 360
-    c.strokeStyle = `hsla(${hue}, 80%, 60%, ${z / 1000})`
+    c.strokeStyle = `hsla(${hue}, 80%, 60%, ${alpha})`
 
     for (let j = 0; j < tunnel_len; j++) {
       let base_x = App.tunnel_geo[j * 2]
@@ -278,12 +306,8 @@ App.anim_hyper_rose = (c, w, h, f) => {
   let t = f * 0.002
   let two_pi = Math.PI * 2
 
-  // FIX: Increased step from 0.01 to 0.05
-  // This reduces draw calls from ~5000/frame to ~1000/frame
-  // The visual difference is negligible, but performance gain is massive.
-  let step = 0.02
+  let step = 0.05
   c.lineWidth = 2
-  c.lineJoin = `round`
   c.globalCompositeOperation = `lighter`
 
   for (let layer = 0; layer < 8; layer++) {
@@ -320,7 +344,7 @@ App.anim_hyper_rose = (c, w, h, f) => {
 // 3. Optimization: Remove object allocation from the render loop
 // Using for-loops is faster and generates less garbage than .forEach
 App.anim_liquid_aether = (c, w, h, f) => {
-  let particle_count = 80
+  let particle_count = 50
   let particle_speed = 0.6
   let orb_count = 4
 
@@ -347,7 +371,7 @@ App.anim_liquid_aether = (c, w, h, f) => {
       y: Math.random() * h,
       vx: (Math.random() - 0.5) * 1,
       vy: (Math.random() - 0.5) * 1,
-      radius: (Math.random() * 500) + 400,
+      radius: (Math.random() * 200) + 220,
       hue: i * 50,
     }))
   }
@@ -452,24 +476,23 @@ App.anim_liquid_aether = (c, w, h, f) => {
 }
 
 App.anim_orb_balloons = (c, w, h, f) => {
-  // 1. Setup: Fewer objects, but much larger
-  let orb_count = 8
+  // 1. Setup: Fewer objects, bounded radius
+  let orb_count = 6
 
   if (!App.bg_orbs || (App.bg_orbs.length !== orb_count)) {
-    App.bg_orbs = Array(orb_count).fill().map((_, i) => ({
+    App.bg_orbs = Array(orb_count).fill().map(() => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 3, // Faster movement
+      vx: (Math.random() - 0.5) * 3,
       vy: (Math.random() - 0.5) * 3,
-      base_radius: Math.random() * 150 + 100, // Base size
+      base_radius: (Math.random() * 120) + 90,
       hue: Math.random() * 360,
-      phase: Math.random() * Math.PI * 2, // Different starting point for pulsing
+      phase: Math.random() * Math.PI * 2,
     }))
   }
 
   // 2. The Trail: A faster fade prevents the screen from turning completely white
   c.globalCompositeOperation = `source-over`
-  // Dark indigo fade for a space-like backdrop
   c.fillStyle = `rgba(15, 5, 25, 0.2)`
   c.fillRect(0, 0, w, h)
 
@@ -478,17 +501,16 @@ App.anim_orb_balloons = (c, w, h, f) => {
   // 3. The Plasma Effect
   c.globalCompositeOperation = `lighter`
 
-  App.bg_orbs.forEach((orb) => {
-    // Move
+  for (let i = 0; i < App.bg_orbs.length; i++) {
+    let orb = App.bg_orbs[i]
     orb.x += orb.vx
     orb.y += orb.vy
 
-    // Bounce off walls
     if (orb.x < -orb.base_radius) {
       orb.vx *= -1
     }
 
-    if (orb.x > w + orb.base_radius) {
+    if (orb.x > (w + orb.base_radius)) {
       orb.vx *= -1
     }
 
@@ -496,16 +518,12 @@ App.anim_orb_balloons = (c, w, h, f) => {
       orb.vy *= -1
     }
 
-    if (orb.y > h + orb.base_radius) {
+    if (orb.y > (h + orb.base_radius)) {
       orb.vy *= -1
     }
 
-    // Breathe: Radius expands and contracts smoothly using Sine waves
-    // This makes it feel like "living" liquid
-    let current_radius = orb.base_radius + Math.sin(t + orb.phase) * 50
+    let current_radius = Math.max(10, orb.base_radius + (Math.sin(t + orb.phase) * 40))
 
-    // Draw
-    // We create a gradient from the center of the orb outwards
     let gradient = c.createRadialGradient(
       orb.x,
       orb.y,
@@ -515,10 +533,8 @@ App.anim_orb_balloons = (c, w, h, f) => {
       current_radius,
     )
 
-    // Color Logic: Rotate hue slowly over time so it never gets boring
-    let dynamic_hue = (orb.hue + f * 0.5) % 360
+    let dynamic_hue = (orb.hue + (f * 0.5)) % 360
 
-    // Core is brighter, Edge is transparent
     gradient.addColorStop(0, `hsla(${dynamic_hue}, 80%, 60%, 0.6)`)
     gradient.addColorStop(1, `hsla(${dynamic_hue}, 80%, 40%, 0)`)
 
@@ -526,9 +542,8 @@ App.anim_orb_balloons = (c, w, h, f) => {
     c.beginPath()
     c.arc(orb.x, orb.y, current_radius, 0, Math.PI * 2)
     c.fill()
-  })
+  }
 
-  // Restore defaults
   c.globalCompositeOperation = `source-over`
 }
 
@@ -566,41 +581,52 @@ App.anim_aurora_borealis = (c, w, h, f) => {
   c.globalCompositeOperation = `source-over`
 }
 
-App.render_animation = () => {
-  if ([`auto`, `none`].includes(App.visual)) {
+App.render_animation = (timestamp = 0) => {
+  if ([`auto`, `none`].includes(App.visual) || document.hidden) {
+    App.animation_id = null
     return
   }
 
-  let width = window.innerWidth
-  let height = window.innerHeight
-  let bg_fade = `rgba(0, 0, 0, 0.12)`
+  if (App.visual_last_frame_ts && ((timestamp - App.visual_last_frame_ts) < App.visual_frame_interval)) {
+    App.animation_id = requestAnimationFrame(App.render_animation)
+    return
+  }
 
-  App.background_canvas_ctx.fillStyle = bg_fade
-  App.background_canvas_ctx.fillRect(0, 0, width, height)
+  App.visual_last_frame_ts = timestamp
+
+  let width = App.background_canvas.width
+  let height = App.background_canvas.height
+  let ctx = App.background_canvas_ctx
+
+  ctx.globalCompositeOperation = `source-over`
+
+  // Liquid aether and orb balloons draw their own background fade pass
+  if (![`liquid aether`, `orb balloons`].includes(App.visual)) {
+    ctx.fillStyle = `rgba(0, 0, 0, 0.12)`
+    ctx.fillRect(0, 0, width, height)
+  }
 
   // Dispatcher
   if (App.visual === `bio tunnel`) {
-    App.anim_bio_tunnel(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_bio_tunnel(ctx, width, height, App.animation_frames)
   }
   else if (App.visual === `flux surface`) {
-    App.anim_flux_surface(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_flux_surface(ctx, width, height, App.animation_frames)
   }
   else if (App.visual === `hyper rose`) {
-    App.anim_hyper_rose(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_hyper_rose(ctx, width, height, App.animation_frames)
   }
   else if (App.visual === `liquid aether`) {
-    App.anim_liquid_aether(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_liquid_aether(ctx, width, height, App.animation_frames)
   }
   else if (App.visual === `aurora borealis`) {
-    App.anim_aurora_borealis(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_aurora_borealis(ctx, width, height, App.animation_frames)
   }
   else if (App.visual === `orb balloons`) {
-    App.anim_orb_balloons(App.background_canvas_ctx, width, height, App.animation_frames)
+    App.anim_orb_balloons(ctx, width, height, App.animation_frames)
   }
 
   App.animation_frames++
-
-  // Standard pattern: capture the ID immediately
   App.animation_id = requestAnimationFrame(App.render_animation)
 }
 

@@ -111,6 +111,9 @@ App.start_auto = async () => {
     return
   }
 
+  App.auto_started = true
+  App.fetch_cancelled = false
+  App.check_auto()
   App.close_modal(`auto`)
   App.first_auto = true
   App.stor_save_auto_endpoint()
@@ -122,7 +125,6 @@ App.start_auto = async () => {
     // Enable auto anyway
   }
 
-  App.auto_started = true
   App.check_auto()
 }
 
@@ -144,13 +146,18 @@ App.fetch_status = async () => {
     return
   }
 
+  if (App.fetch_timer) {
+    clearInterval(App.fetch_timer)
+    App.fetch_timer = undefined
+  }
+
   App.fetch_cancelled = false
   let interval_ms = App.auto_delay * 1000
 
   let fetch_status = async () => {
     console.info(`🤖 Fetching auto code`)
 
-    if (App.fetch_in_flight) {
+    if (App.fetch_in_flight || App.fetch_cancelled) {
       return
     }
 
@@ -186,8 +193,15 @@ App.fetch_status = async () => {
     }
   }
 
-  App.stop_auto(false) // Don't set cancelled flag for restart
   await fetch_status()
+
+  if (App.fetch_cancelled || !App.auto_started) {
+    return
+  }
+
+  if (App.fetch_timer) {
+    clearInterval(App.fetch_timer)
+  }
 
   App.fetch_timer = setInterval(() => {
     fetch_status()
@@ -199,16 +213,18 @@ App.fetch_status = async () => {
 App.stop_auto = (set_cancelled = true) => {
   App.close_modal(`auto`)
 
-  if (!App.auto_started) {
-    return
+  if (App.fetch_timer) {
+    console.info(`Interval cleared 🖐`)
+    clearInterval(App.fetch_timer)
+    App.fetch_timer = undefined
   }
-
-  console.info(`Interval cleared 🖐`)
-  clearInterval(App.fetch_timer)
-  App.fetch_timer = undefined
 
   if (set_cancelled) {
     App.fetch_cancelled = true
+  }
+
+  if (!App.auto_started) {
+    return
   }
 
   App.auto_started = false

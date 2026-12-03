@@ -294,7 +294,7 @@ class Astro:
         self.stop_event.set()
 
         if self.thread:
-            self.thread.join()
+            self.thread.join(timeout=2)
 
         self.is_running = False
 
@@ -467,7 +467,7 @@ class Astro:
             chain = []
 
             for _ in range(chain_len):
-                type_idx = rng_3.randint(0, 5)
+                type_idx = rng_3.randint(0, 8)
                 val: int | float
 
                 if type_idx == 0:
@@ -482,19 +482,19 @@ class Astro:
                 elif type_idx == 3:
                     val = rng_2.randint(3, 16)
                     chain.append(f".crush({val})")
-                elif type_idx == 5:
+                elif type_idx == 4:
                     char = rng_3.choice(["a", "e", "i", "o", "u"])
                     chain.append(f".vowel('{char}')")
-                elif type_idx == 6:
+                elif type_idx == 5:
                     val = round(rng_2.uniform(0.1, 0.5), 2)
                     chain.append(f".room({val})")
-                elif type_idx == 7:
+                elif type_idx == 6:
                     val = rng_1.randint(400, 2000)
                     chain.append(f".bpf({val})")
-                elif type_idx == 8:
+                elif type_idx == 7:
                     val = round(rng_2.uniform(0.5, 4.0), 1)
                     chain.append(f".phaser({val})")
-                elif type_idx == 9:
+                elif type_idx == 8:
                     val = round(rng_2.uniform(0.2, 0.8), 2)
                     chain.append(f".pan({val})")
 
@@ -573,7 +573,7 @@ $: cat(p1, p2, p3, p4)
 """
 
 
-ASTRO: Astro
+ASTRO: Astro | None = None
 
 
 # Modified start function for Flask safety

@@ -66,9 +66,8 @@
       lfo_gain.connect(panner_node.pan)
       lfo.start()
 
-      // Reverb Setup
+      // Reverb Setup (impulse buffer created lazily on first use)
       let convolver = ctx.createConvolver()
-      convolver.buffer = create_reverb_buffer(ctx)
 
       let reverb_gain = ctx.createGain()
       reverb_gain.gain.value = 0
@@ -141,10 +140,12 @@
       if (is_main_context) {
         let reverb_state = {
           timer: null,
+          disconnect_timer: null,
           is_connected: false,
         }
 
         let delay_state = {
+          disconnect_timer: null,
           is_connected: false,
         }
 
@@ -247,7 +248,16 @@
 
             reverb_gain.gain.cancelScheduledValues(now)
 
+            if (reverb_state.disconnect_timer) {
+              clearTimeout(reverb_state.disconnect_timer)
+              reverb_state.disconnect_timer = null
+            }
+
             if (enable) {
+              if (!convolver.buffer) {
+                convolver.buffer = create_reverb_buffer(ctx)
+              }
+
               if (!reverb_state.is_connected) {
                 panner_node.connect(convolver)
                 convolver.connect(reverb_gain)
@@ -262,8 +272,17 @@
               reverb_gain.gain.setTargetAtTime(0, now, ramp)
               let disconnect_delay = Math.max(500, ramp * 1000 * 5)
 
-              setTimeout(() => {
-                if (reverb_gain.gain.value < 0.01) {
+              reverb_state.disconnect_timer = setTimeout(() => {
+                reverb_state.disconnect_timer = null
+
+                if (reverb_state.is_connected && (reverb_gain.gain.value < 0.01)) {
+                  try {
+                    panner_node.disconnect(convolver)
+                  }
+                  catch (e) {
+                    // Ignore already disconnected errors
+                  }
+
                   reverb_gain.disconnect()
                   convolver.disconnect()
                   reverb_state.is_connected = false
@@ -281,6 +300,7 @@
             window.master_fx.toggle_reverb(true, 0.5, 0.2)
 
             reverb_state.timer = setTimeout(() => {
+              reverb_state.timer = null
               window.master_fx.toggle_reverb(false, 0, 2.0)
             }, duration * 1000)
           },
@@ -291,6 +311,11 @@
             delay_wet_gain.gain.cancelScheduledValues(now)
             delay_node.delayTime.setTargetAtTime(time, now, ramp)
             delay_feedback.gain.setTargetAtTime(feedback, now, ramp)
+
+            if (delay_state.disconnect_timer) {
+              clearTimeout(delay_state.disconnect_timer)
+              delay_state.disconnect_timer = null
+            }
 
             if (enable) {
               if (!delay_state.is_connected) {
@@ -305,8 +330,10 @@
 
               // We disconnect the input after a short while so the tails
               // can naturally decay without cutting off abruptly.
-              setTimeout(() => {
-                if (delay_wet_gain.gain.value < 0.01) {
+              delay_state.disconnect_timer = setTimeout(() => {
+                delay_state.disconnect_timer = null
+
+                if (delay_state.is_connected && (delay_wet_gain.gain.value < 0.01)) {
                   try {
                     panner_node.disconnect(delay_node)
                     delay_state.is_connected = false

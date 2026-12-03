@@ -9,6 +9,11 @@ App.scope_pixel_ratio = 1
 App.scope_enabled = true
 App.scope_max_y = -1
 App.scope_min_y = -1
+App.scope_last_frame_ts = 0
+App.scope_active_interval = 1000 / 30
+App.scope_idle_interval = 1000 / 15
+App.scope_sweep_gradient = null
+App.scope_sweep_gradient_height = 0
 
 App.scope_color = `rgb(204, 198, 239)`
 App.scope_background = `rgb(20, 20, 20)`
@@ -51,6 +56,21 @@ App.setup_scope = () => {
 
   App.setup_time_controls()
   App.init_scope_click_handler()
+
+  if (!App.scope_visibility_listener) {
+    App.scope_visibility_listener = () => {
+      if (document.hidden) {
+        App.stop_scope_loop()
+      }
+      else if (App.scope_enabled) {
+        App.scope_last_frame_ts = 0
+        App.start_scope_loop()
+      }
+    }
+
+    DOM.ev(document, `visibilitychange`, App.scope_visibility_listener)
+  }
+
   App.start_scope_loop()
 }
 
@@ -177,19 +197,9 @@ App.ensure_scope_analyser = () => {
     analyser.maxDecibels = -10
     analyser.smoothingTimeConstant = 0.85
 
-    // IMPORTANT: If you are using the 'master_fx' system,
-    // you likely want to connect the master gain to this analyser,
-    // rather than leaving it dangling.
-    if (window.master_fx && window.master_fx.nodes.master_gain) {
+    if (window.master_fx && window.master_fx.nodes && window.master_fx.nodes.master_gain) {
       window.master_fx.nodes.master_gain.connect(analyser)
-    }
-    else {
-      // Fallback for raw context (though less likely to capture all sound)
-      // Usually, you can't just "connect context to analyser",
-      // you need a specific node.
-      console.log(`Connecting analyser to destination input`)
-      // Note: You can't connect destination TO analyser.
-      // You usually insert the analyser BEFORE the destination.
+      App.scope_connected = true
     }
 
     App.scope_analyser = analyser
@@ -209,11 +219,14 @@ App.connect_scope_analyser = () => {
     return true
   }
 
-  // 1. Get the visualizer's analyser node
   let scope_analyser = App.ensure_scope_analyser()
 
   if (!scope_analyser) {
     return false
+  }
+
+  if (App.scope_connected) {
+    return true
   }
 
   // 2. Try to connect using your Hijack system
@@ -361,8 +374,8 @@ App.draw_star = (ctx, x, y, radius, spikes, outer_radius, rotation_offset = 0) =
   ctx.closePath()
 }
 
-App.draw_scope_frame = () => {
-  if (!App.scope_enabled || !App.scope_canvas_ctx) {
+App.draw_scope_frame = (timestamp = 0) => {
+  if (!App.scope_enabled || !App.scope_canvas_ctx || document.hidden) {
     App.stop_scope_loop()
     return
   }
@@ -370,6 +383,17 @@ App.draw_scope_frame = () => {
   function next_frame() {
     App.scope_animation_id = requestAnimationFrame(App.draw_scope_frame)
   }
+
+  let is_active = App.is_playing() || (App.scope_clicks.length > 0)
+  let target_interval = is_active ? App.scope_active_interval : App.scope_idle_interval
+
+  if (App.scope_last_frame_ts && ((timestamp - App.scope_last_frame_ts) < target_interval)) {
+    next_frame()
+    return
+  }
+
+  let delta_ms = App.scope_last_frame_ts ? timestamp - App.scope_last_frame_ts : target_interval
+  App.scope_last_frame_ts = timestamp
 
   // Use the stored ratio to ensure 1:1 match with resize
   let ratio = App.scope_pixel_ratio || 1
@@ -386,29 +410,26 @@ App.draw_scope_frame = () => {
   let ctx = App.scope_canvas_ctx
 
   // 1. Clear Background
-  // We add padding to clear any anti-aliased artifacts at the edges
-  let pad = 10
-  ctx.clearRect(-pad, -pad, width + (pad * 2), height + (pad * 2))
-
   ctx.fillStyle = App.scope_background
-  ctx.fillRect(-pad, -pad, width + (pad * 2), height + (pad * 2))
+  ctx.fillRect(0, 0, width, height)
 
   // 2. Draw Waveform
   let waveform = App.ensure_scope_waveform()
   let analyser = App.scope_analyser
   ctx.strokeStyle = App.scope_color
-
-  // FIX: Divide by ratio to keep line thickness consistent on all screens
   ctx.lineWidth = 2 / ratio
   ctx.beginPath()
 
-  // (Your existing waveform logic is fine here)
   if (App.is_playing() && analyser && waveform) {
     analyser.getByteTimeDomainData(waveform)
-    let slice_width = width / waveform.length
+
+    // Downsample to at most ~1 sample per logical pixel to avoid sub-pixel path bloat
+    let step = Math.max(1, Math.floor(waveform.length / Math.max(1, width)))
+    let point_count = Math.ceil(waveform.length / step)
+    let slice_width = width / Math.max(1, point_count - 1)
     let x = 0
 
-    for (let i = 0; i < waveform.length; i++) {
+    for (let i = 0; i < waveform.length; i += step) {
       let v = waveform[i] / 128.0
       let y = (v * height) / 2
 
@@ -423,10 +444,10 @@ App.draw_scope_frame = () => {
     }
   }
   else {
-    // Idle Animation
-    App.scope_sine_time += 0.012
-    let num_points = 2048
-    let slice_width = width / num_points
+    // Lightweight idle sine wave (~64-200 segments instead of 2048)
+    App.scope_sine_time += 0.012 * (delta_ms / 16.67)
+    let num_points = Math.min(200, Math.max(64, Math.floor(width / 4)))
+    let slice_width = width / (num_points - 1)
     let x = 0
 
     for (let i = 0; i < num_points; i++) {
@@ -448,22 +469,25 @@ App.draw_scope_frame = () => {
 
   // 3. Draw Sweep (Progress Bar)
   if (App.scheduler && App.is_playing()) {
-    // Calculate phrase progress... (reusing your logic)
     let loop_len = 4
     let now = App.scheduler.now()
     let cps = App.scheduler.cps || 1
     let cycles = (now * cps) - App.seek_offset
-    let progress = ((cycles % loop_len) + loop_len) % loop_len / loop_len
+    let progress = (((cycles % loop_len) + loop_len) % loop_len) / loop_len
     let sweep_x = progress * width
 
     if (!isNaN(sweep_x)) {
-      let gradient = ctx.createLinearGradient(sweep_x, 0, sweep_x, height)
-      gradient.addColorStop(0, `rgba(255, 255, 255, 0)`)
-      gradient.addColorStop(0.5, `rgba(255, 255, 255, 0.5)`)
-      gradient.addColorStop(1, `rgba(255, 255, 255, 0)`)
+      if (!App.scope_sweep_gradient || (App.scope_sweep_gradient_height !== height)) {
+        let gradient = ctx.createLinearGradient(0, 0, 0, height)
+        gradient.addColorStop(0, `rgba(255, 255, 255, 0)`)
+        gradient.addColorStop(0.5, `rgba(255, 255, 255, 0.5)`)
+        gradient.addColorStop(1, `rgba(255, 255, 255, 0)`)
+        App.scope_sweep_gradient = gradient
+        App.scope_sweep_gradient_height = height
+      }
 
-      ctx.strokeStyle = gradient
-      ctx.lineWidth = 4 / ratio // Fix thickness here too
+      ctx.strokeStyle = App.scope_sweep_gradient
+      ctx.lineWidth = 4 / ratio
       ctx.beginPath()
       ctx.moveTo(sweep_x, 0)
       ctx.lineTo(sweep_x, height)
@@ -472,22 +496,21 @@ App.draw_scope_frame = () => {
   }
 
   // 4. Draw Clicks (Stars)
-  // Since ctx is scaled, drawing at (click.x, click.y) works naturally
-  let now = Date.now()
-  App.scope_clicks = App.scope_clicks.filter(c => (now - c.timestamp) < App.scope_click_time)
+  if (App.scope_clicks.length > 0) {
+    let now = Date.now()
+    App.scope_clicks = App.scope_clicks.filter(c => (now - c.timestamp) < App.scope_click_time)
 
-  for (let click of App.scope_clicks) {
-    let age = now - click.timestamp
-    let angle = click.level > 1 ? age * App.scope_click_rotation_speed : 0
+    for (let click of App.scope_clicks) {
+      let age = now - click.timestamp
+      let angle = click.level > 1 ? age * App.scope_click_rotation_speed : 0
 
-    ctx.fillStyle = App[`scope_click_color_${click.level}`]
-
-    // Important: Ensure draw_star isn't scaling internally
-    App.draw_star(ctx, click.x, click.y, 3, 5, App.scope_click_size, angle)
-    ctx.fill()
+      ctx.fillStyle = App[`scope_click_color_${click.level}`]
+      App.draw_star(ctx, click.x, click.y, 3, 5, App.scope_click_size, angle)
+      ctx.fill()
+    }
   }
 
-  if (App.status_enabled) {
+  if (App.status_enabled && App.status) {
     ctx.save()
     ctx.font = `${App.scope_title_font_size}px ${App.scope_title_font}`
     ctx.fillStyle = App.css_text_color
@@ -500,7 +523,7 @@ App.draw_scope_frame = () => {
     ctx.restore()
   }
 
-  App.scope_animation_id = requestAnimationFrame(App.draw_scope_frame)
+  next_frame()
 }
 
 App.start_scope_loop = () => {
@@ -565,7 +588,7 @@ App.init_scope_click_handler = () => {
   })
 
   DOM.ev(document, `mouseup`, (event) => {
-    if (App.scope_mouse_enabled()) {
+    if (App.scope_is_drawing && App.scope_mouse_enabled()) {
       App.handle_scope_mouse_up(event)
     }
 
