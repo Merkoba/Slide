@@ -120,6 +120,11 @@
 
       // --- 4. Expose Controls ---
       if (is_main_context) {
+        // Every `new AudioContext()` returns this shared context, so a library that
+        // "replaces" its context would close the only one we have (superdough 1.4's
+        // setAudioContext does this). Never allow it to be closed.
+        ctx.close = () => Promise.resolve()
+
         let reverb_state = {
           timer: null,
           disconnect_timer: null,

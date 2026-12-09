@@ -497,8 +497,13 @@ App.wrap_init_hydra = () => {
 App.dispose_hydra_instances = () => {
   for (let instance of App.hydra_instances) {
     try {
-      // The raf loop handle isn't exposed, but tick() skips all rendering while
-      // timeSinceLastUpdate < 1000 / fps, so a tiny fps makes the loop a no-op
+      // The raf loop handle isn't exposed, so neutralize what tick() does instead.
+      // Its sandbox copies window globals (fps, speed...) into the synth and writes
+      // window.time every tick, which would undo the fps gate and clobber the live
+      // instance's globals, so swap it for a no-op stub first.
+      instance.sandbox = {tick: () => {}, set: () => {}, eval: () => {}}
+
+      // tick() skips all rendering while timeSinceLastUpdate < 1000 / fps
       if (instance.synth) {
         instance.synth.fps = 1e-9
       }

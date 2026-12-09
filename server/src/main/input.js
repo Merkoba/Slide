@@ -29,7 +29,6 @@ App.setup_input = () => {
 }
 
 App.create_editor = () => {
-  App.lineNumbers = lineNumbers
   App.compartment = new Compartment()
   let container = DOM.el(`#code-input-wrapper`)
   let theme = EditorView.theme(App.editor_theme, {dark: true})

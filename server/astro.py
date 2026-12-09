@@ -4,7 +4,11 @@ import math
 import json
 import numpy as np  # type: ignore
 from pathlib import Path
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any
+
+# typing.Self needs Python 3.11+, so only import it for type checkers
+if TYPE_CHECKING:
+    from typing import Self
 
 # Only needed if you run this inside flask to prevent double-execution
 from werkzeug.serving import is_running_from_reloader  # type: ignore
@@ -149,7 +153,7 @@ NOTES = [
 class Astro:
     _instance = None  # Singleton tracker
 
-    def __new__(cls) -> Self:
+    def __new__(cls) -> "Self":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
 

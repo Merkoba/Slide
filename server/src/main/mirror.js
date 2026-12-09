@@ -84,14 +84,17 @@ App.setup_drawer = () => {
   }, [0, 0])
 
   // Throttle the Drawer's rAF loop (which runs queryArc + our callback every frame).
-  // Its query window covers up to 0.1 cycles back, so skipped frames don't lose onsets.
+  // Each query only looks back 0.1 cycles, so at fast tempos the interval shrinks to
+  // stay under 0.08 cycles and no onsets fall into the skipped frames.
   let framer = App.drawer.framer
   let on_frame = framer.onFrame
 
   framer.onFrame = (time) => {
     let elapsed = time - App.mirror_last_frame_ts
+    let cps = App.scheduler?.cps || 1
+    let interval = Math.min(App.mirror_frame_interval, 80 / cps)
 
-    if (App.mirror_last_frame_ts && (elapsed >= 0) && (elapsed < (App.mirror_frame_interval - 1))) {
+    if (App.mirror_last_frame_ts && (elapsed >= 0) && (elapsed < (interval - 1))) {
       return
     }
 
