@@ -4,6 +4,9 @@ import {StateField, StateEffect} from "@codemirror/state"
 
 App.mirror_enabled = true
 App.last_mirror_signature = ``
+// Highlights don't need display refresh rate; ~30Hz is visually identical and far cheaper
+App.mirror_frame_interval = 1000 / 30
+App.mirror_last_frame_ts = 0
 
 App.setup_drawer = () => {
   let max_haps = 1000
@@ -80,6 +83,22 @@ App.setup_drawer = () => {
       effects: App.set_highlight.of(locations),
     })
   }, [0, 0])
+
+  // Throttle the Drawer's rAF loop (which runs queryArc + our callback every frame).
+  // Its query window covers up to 0.1 cycles back, so skipped frames don't lose onsets.
+  let framer = App.drawer.framer
+  let on_frame = framer.onFrame
+
+  framer.onFrame = (time) => {
+    let elapsed = time - App.mirror_last_frame_ts
+
+    if (App.mirror_last_frame_ts && (elapsed >= 0) && (elapsed < (App.mirror_frame_interval - 1))) {
+      return
+    }
+
+    App.mirror_last_frame_ts = time
+    on_frame(time)
+  }
 }
 
 App.setup_strudel_mirror = () => {
@@ -153,6 +172,7 @@ App.start_drawer = () => {
   if (!App.draw_started) {
     App.drawer.lastFrame = null
     App.drawer.visibleHaps = []
+    App.mirror_last_frame_ts = 0
     App.drawer.start(App.scheduler)
     App.draw_started = true
   }

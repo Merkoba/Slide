@@ -105,14 +105,6 @@ App.set_gain = (value) => {
   window.master_fx.set_volume(value)
 }
 
-App.get_gain = () => {
-  if (!window.master_fx) {
-    return
-  }
-
-  return window.master_fx.get_volume()
-}
-
 App.set_eq = (low, mid, high) => {
   App.eq = {low, mid, high}
   App.stor_save_eq()

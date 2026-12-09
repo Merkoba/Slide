@@ -387,13 +387,25 @@ App.draw_scope_frame = (timestamp = 0) => {
   let is_active = App.is_playing() || (App.scope_clicks.length > 0)
   let target_interval = is_active ? App.scope_active_interval : App.scope_idle_interval
 
-  if (App.scope_last_frame_ts && ((timestamp - App.scope_last_frame_ts) < target_interval)) {
+  let elapsed = App.scope_last_frame_ts ? timestamp - App.scope_last_frame_ts : target_interval
+
+  // 1ms slack: rAF timestamps jitter slightly below exact multiples of the vsync period
+  if (App.scope_last_frame_ts && (elapsed < (target_interval - 1))) {
     next_frame()
     return
   }
 
-  let delta_ms = App.scope_last_frame_ts ? timestamp - App.scope_last_frame_ts : target_interval
-  App.scope_last_frame_ts = timestamp
+  let delta_ms = elapsed
+
+  // Carry the remainder forward so the cadence stays stable instead of drifting/skipping
+  let overshoot = elapsed - target_interval
+
+  if (App.scope_last_frame_ts && (overshoot > 0) && (overshoot < target_interval)) {
+    App.scope_last_frame_ts = timestamp - overshoot
+  }
+  else {
+    App.scope_last_frame_ts = timestamp
+  }
 
   // Use the stored ratio to ensure 1:1 match with resize
   let ratio = App.scope_pixel_ratio || 1
@@ -470,9 +482,8 @@ App.draw_scope_frame = (timestamp = 0) => {
   // 3. Draw Sweep (Progress Bar)
   if (App.scheduler && App.is_playing()) {
     let loop_len = 4
-    let now = App.scheduler.now()
-    let cps = App.scheduler.cps || 1
-    let cycles = (now * cps) - App.seek_offset
+    // scheduler.now() already returns cycles, so no cps multiplication
+    let cycles = App.scheduler.now() - (App.seek_offset || 0)
     let progress = (((cycles % loop_len) + loop_len) % loop_len) / loop_len
     let sweep_x = progress * width
 

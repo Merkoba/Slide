@@ -111,6 +111,10 @@ App.stop_strudel = async () => {
       console.warn(`Failed to clear Hydra`, err)
     }
 
+    // clearHydra removed the canvas, so the next initHydra builds a new instance:
+    // stop the old one's rendering and free its WebGL context
+    App.dispose_hydra_instances()
+
     try {
       window.hush()
     }
@@ -248,9 +252,8 @@ App.run_eval = async (code) => {
       App.last_code = code
 
       if (App.is_stopped()) {
-        let now = App.scheduler.now()
-        let cps = App.scheduler.cps || 1
-        App.seek_offset = now * cps
+        // scheduler.now() already returns cycles
+        App.seek_offset = App.scheduler.now()
       }
 
       if (App.mirror_enabled) {

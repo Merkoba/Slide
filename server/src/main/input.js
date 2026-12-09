@@ -38,11 +38,13 @@ App.create_editor = () => {
   App.setup_strudel_mirror()
 
   // Group all extensions that render in the gutter
-  let gutter_extensions = [
+  App.make_gutter_extensions = () => [
     lineNumbers(),
     highlightActiveLineGutter(),
     foldGutter(),
   ]
+
+  let gutter_extensions = App.make_gutter_extensions()
 
   let input_listener = EditorView.updateListener.of((v) => {
     if (v.docChanged) {
@@ -471,7 +473,7 @@ App.toggle_lines = () => {
 
 App.enable_lines = () => {
   App.editor.dispatch({
-    effects: App.compartment.reconfigure(App.lineNumbers()),
+    effects: App.compartment.reconfigure(App.make_gutter_extensions()),
   })
 }
 

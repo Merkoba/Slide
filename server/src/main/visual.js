@@ -2,6 +2,9 @@ App.canvas_effect_time = 3 * 1000
 App.animation_frames = 0
 App.visual_frame_interval = 1000 / 30
 App.visual_last_frame_ts = 0
+App.visual_time_ms = 0
+// Render the background at reduced resolution and let CSS upscale it (~4x less pixel work)
+App.visual_scale = 0.5
 
 App.visual_items = [
   {
@@ -77,11 +80,16 @@ App.start_visual = () => {
   // We only use the named listener below to ensure we can track it.
 
   if (!App.resize_listener) {
+    // Coalesce resize bursts into one canvas resize per frame
     App.resize_listener = () => {
-      if (App.background_canvas) {
-        App.background_canvas.width = window.innerWidth
-        App.background_canvas.height = window.innerHeight
+      if (App.visual_resize_frame) {
+        return
       }
+
+      App.visual_resize_frame = requestAnimationFrame(() => {
+        App.visual_resize_frame = undefined
+        App.size_bg_canvas()
+      })
     }
 
     DOM.ev(window, `resize`, App.resize_listener)
@@ -105,10 +113,29 @@ App.start_visual = () => {
   }
 
   // Trigger initial size
-  App.background_canvas.width = window.innerWidth
-  App.background_canvas.height = window.innerHeight
+  App.size_bg_canvas()
 
   App.apply_visual(App.visual)
+}
+
+App.size_bg_canvas = () => {
+  let canvas = App.background_canvas
+
+  if (!canvas) {
+    return
+  }
+
+  let scale = App.visual_scale
+  let width = Math.max(1, Math.round(window.innerWidth * scale))
+  let height = Math.max(1, Math.round(window.innerHeight * scale))
+
+  if ((canvas.width !== width) || (canvas.height !== height)) {
+    canvas.width = width
+    canvas.height = height
+  }
+
+  // Draw in CSS-pixel coordinates; setting width/height resets the transform
+  App.background_canvas_ctx.setTransform(scale, 0, 0, scale, 0, 0)
 }
 
 App.apply_visual = (mode) => {
@@ -120,6 +147,7 @@ App.apply_visual = (mode) => {
   // Fix: Reset frame counter to prevent floating point jitter after long sessions
   App.animation_frames = 0
   App.visual_last_frame_ts = 0
+  App.visual_time_ms = 0
 
   App.flow_particles = null
   App.bg_orbs = null
@@ -587,15 +615,31 @@ App.render_animation = (timestamp = 0) => {
     return
   }
 
-  if (App.visual_last_frame_ts && ((timestamp - App.visual_last_frame_ts) < App.visual_frame_interval)) {
+  let interval = App.visual_frame_interval
+  let elapsed = App.visual_last_frame_ts ? timestamp - App.visual_last_frame_ts : interval
+
+  // 1ms slack: rAF timestamps jitter slightly below exact multiples of the vsync period
+  if (App.visual_last_frame_ts && (elapsed < (interval - 1))) {
     App.animation_id = requestAnimationFrame(App.render_animation)
     return
   }
 
-  App.visual_last_frame_ts = timestamp
+  let overshoot = elapsed - interval
 
-  let width = App.background_canvas.width
-  let height = App.background_canvas.height
+  if (App.visual_last_frame_ts && (overshoot > 0) && (overshoot < interval)) {
+    App.visual_last_frame_ts = timestamp - overshoot
+  }
+  else {
+    App.visual_last_frame_ts = timestamp
+  }
+
+  // Advance animation by real time (capped so a long stall doesn't jump), not by frame count
+  App.visual_time_ms += Math.min(elapsed, 100)
+  App.animation_frames = App.visual_time_ms / interval
+
+  // Logical (CSS pixel) size; the context transform maps it to the scaled buffer
+  let width = window.innerWidth
+  let height = window.innerHeight
   let ctx = App.background_canvas_ctx
 
   ctx.globalCompositeOperation = `source-over`
@@ -626,7 +670,6 @@ App.render_animation = (timestamp = 0) => {
     App.anim_orb_balloons(ctx, width, height, App.animation_frames)
   }
 
-  App.animation_frames++
   App.animation_id = requestAnimationFrame(App.render_animation)
 }
 

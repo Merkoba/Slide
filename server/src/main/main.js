@@ -430,9 +430,17 @@ App.start_resize_observer = () => {
 
   observer.observe(App.get_main())
 
+  // Coalesce resize bursts: check_max_button forces style/layout reads
   DOM.ev(window, `resize`, () => {
-    App.resize_scope()
-    App.check_max_button()
+    if (App.main_resize_frame) {
+      return
+    }
+
+    App.main_resize_frame = requestAnimationFrame(() => {
+      App.main_resize_frame = undefined
+      App.resize_scope()
+      App.check_max_button()
+    })
   })
 }
 
@@ -449,11 +457,68 @@ App.setup_eval = async () => {
       transpiler,
     )
 
+    App.wrap_init_hydra()
     console.log(`Setup Eval done.`)
   }
   catch (err) {
     console.error(`Strudel scope failed to load`, err)
   }
+}
+
+// Track Hydra instances so stop can actually shut them down.
+// clearHydra() only removes the canvas; the instance's rAF loop and WebGL context live on,
+// and the next initHydra() creates another one, so loops pile up across stop/play cycles.
+App.hydra_instances = []
+
+App.wrap_init_hydra = () => {
+  if (App.hydra_wrapped) {
+    return
+  }
+
+  let original = globalThis.initHydra || initHydra
+
+  let wrapped = async (...args) => {
+    let instance = await original(...args)
+
+    if (instance && !App.hydra_instances.includes(instance)) {
+      // A new instance replaced the old one (e.g. options changed): retire the old ones
+      App.dispose_hydra_instances()
+      App.hydra_instances.push(instance)
+    }
+
+    return instance
+  }
+
+  globalThis.initHydra = wrapped
+  window.initHydra = wrapped
+
+  if (strudelCore.strudelScope) {
+    strudelCore.strudelScope.initHydra = wrapped
+  }
+
+  App.hydra_wrapped = true
+}
+
+App.dispose_hydra_instances = () => {
+  for (let instance of App.hydra_instances) {
+    try {
+      // The raf loop handle isn't exposed, but tick() skips all rendering while
+      // timeSinceLastUpdate < 1000 / fps, so a tiny fps makes the loop a no-op
+      if (instance.synth) {
+        instance.synth.fps = 1e-9
+      }
+
+      instance.timeSinceLastUpdate = 0
+      let gl = instance.regl?._gl
+      instance.regl?.destroy()
+      gl?.getExtension(`WEBGL_lose_context`)?.loseContext()
+    }
+    catch (err) {
+      console.warn(`Failed to dispose Hydra instance`, err)
+    }
+  }
+
+  App.hydra_instances = []
 }
 
 App.mirror_title = () => {

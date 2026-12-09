@@ -90,11 +90,6 @@
       let master_gain = ctx.createGain()
       master_gain.gain.value = 1.0
 
-      let analyser = ctx.createAnalyser()
-      analyser.fftSize = 256
-      let buffer_length = analyser.frequencyBinCount
-      let data_array = new Uint8Array(buffer_length)
-
       // --- 2. Routing ---
 
       // Chain: Input -> Filter -> EQ -> Panning -> Master
@@ -104,22 +99,20 @@
       eq_high.connect(panner_node)
       panner_node.connect(master_gain)
 
-      // Master -> Analyser -> Speakers
-      master_gain.connect(analyser)
-      analyser.connect(super.destination)
+      // Master -> Speakers (the scope attaches its own analyser to master_gain)
+      master_gain.connect(super.destination)
 
       // Delay Internal Routing
       // 1. Send from Panner to Delay
       // 2. Delay -> Feedback -> Filter -> Delay (Loop)
       // 3. Delay -> WetGain -> Master
 
-      // We connect these dynamically in toggle_delay to save CPU when unused,
-      // or we can leave the loop connected but silence the WetGain.
-      // For delay, leaving the loop connected is often safer to avoid clicking.
-
+      // The send (Panner -> Delay) and the feedback loop
+      // are connected dynamically in toggle_delay.
+      // The feedback loop is only closed while delay is in use: a cycle containing
+      // a DelayNode never goes idle, so leaving it closed costs CPU forever
       delay_node.connect(delay_feedback)
       delay_feedback.connect(delay_filter)
-      delay_filter.connect(delay_node) // Loop closed
 
       delay_node.connect(delay_wet_gain)
       delay_wet_gain.connect(master_gain)
@@ -164,7 +157,6 @@
             master_gain,
             lfo,
             lfo_gain,
-            analyser,
           },
           toggle_cutoff: (enable) => {
             let now = ctx.currentTime
@@ -184,17 +176,6 @@
               filter_node.frequency.setValueAtTime(22050, now + (ramp_time * 5))
               filter_node.Q.setValueAtTime(0, now + (ramp_time * 5))
             }
-          },
-          get_volume: () => {
-            analyser.getByteTimeDomainData(data_array)
-            let sum = 0
-
-            for (let i = 0; i < buffer_length; i++) {
-              let x = (data_array[i] - 128) / 128
-              sum += x * x
-            }
-
-            return Math.sqrt(sum / buffer_length)
           },
           set_eq: (low_db, mid_db, high_db) => {
             let now = ctx.currentTime
@@ -319,6 +300,7 @@
 
             if (enable) {
               if (!delay_state.is_connected) {
+                delay_filter.connect(delay_node) // Close feedback loop
                 panner_node.connect(delay_node)
                 delay_state.is_connected = true
               }
@@ -336,6 +318,7 @@
                 if (delay_state.is_connected && (delay_wet_gain.gain.value < 0.01)) {
                   try {
                     panner_node.disconnect(delay_node)
+                    delay_filter.disconnect(delay_node) // Open loop so the nodes can go idle
                     delay_state.is_connected = false
                   }
                   catch (e) {
