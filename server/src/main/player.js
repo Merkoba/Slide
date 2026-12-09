@@ -51,7 +51,6 @@ App.play_action = async (code = ``, args = {}) => {
 
     // These are now safe inside the try block
     // (e.g. localStorage full won't kill the loop forever)
-    App.stor_save_code()
     App.clear_draw_context()
     App.update_title()
     App.stop_queue()
@@ -60,6 +59,8 @@ App.play_action = async (code = ``, args = {}) => {
 
     // Only set state to playing if the update actually succeeded
     if (success) {
+      // Save after evaluation: run_eval sets App.last_code to the code that actually played
+      App.stor_save_code()
       await App.resume_audio()
       App.set_playing(`playing`)
       App.update_effects()

@@ -31,6 +31,7 @@ App.evaluate = evaluate
 App.scheduler = scheduler
 App.app_name = `Slide`
 App.current_song = ``
+App.last_code = ``
 App.events_started = false
 App.audio_started = false
 App.fetch_in_flight = false

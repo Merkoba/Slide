@@ -7,7 +7,10 @@ App.start_keyboard = () => {
     if (e.key === `s`) {
       if (e.ctrlKey) {
         e.preventDefault()
-        App.play_action()
+
+        // When nothing is playing, force evaluation like the Play button does,
+        // otherwise identical code (e.g. restored after reload) would be skipped
+        App.play_action(``, {fresh: !App.is_playing()})
       }
     }
     else if (e.key === `Escape`) {
