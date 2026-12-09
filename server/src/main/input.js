@@ -8,7 +8,6 @@ import {indentWithTab, history, defaultKeymap, historyKeymap, copyLineDown, copy
 import {foldGutter, indentOnInput, bracketMatching} from "@codemirror/language"
 import {closeBrackets} from "@codemirror/autocomplete"
 import {highlightSelectionMatches, searchKeymap, search, selectNextOccurrence} from "@codemirror/search"
-
 App.input_mirror_time = 3 * 1000
 App.input_grow_time = 3 * 1000
 App.lines_enabled = true
@@ -34,7 +33,6 @@ App.create_editor = () => {
   App.compartment = new Compartment()
   let container = DOM.el(`#code-input-wrapper`)
   let theme = EditorView.theme(App.editor_theme, {dark: true})
-
   App.setup_strudel_mirror()
 
   // Group all extensions that render in the gutter
@@ -243,11 +241,9 @@ App.init_code_input_controls = () => {
         is_resizing = true
         document.body.style.userSelect = `none`
         document.body.style.cursor = `se-resize`
-
         resize_handle.style.opacity = `1`
         resize_handle.style.pointerEvents = `auto`
         resize_handle.classList.add(`active`)
-
         let start_x = event.clientX
         let start_y = event.clientY
         let start_width = wrapper.offsetWidth
@@ -260,20 +256,15 @@ App.init_code_input_controls = () => {
 
           let new_width = start_width + (move_event.clientX - start_x)
           let new_height = start_height + (move_event.clientY - start_y)
-
           let style = getComputedStyle(document.documentElement)
           let min_width = parseInt(style.getPropertyValue(`--input-min-width`))
           let min_height = parseInt(style.getPropertyValue(`--input-min-height`))
-
           new_width = Math.max(min_width, new_width)
           new_height = Math.max(min_height, new_height)
-
           let sw = `${new_width}px`
           let sh = `${new_height}px`
-
           wrapper.style.width = sw
           wrapper.style.height = sh
-
           App.set_css_var(`input-width-update`, sw)
           App.enable_max_button()
         }
@@ -282,13 +273,11 @@ App.init_code_input_controls = () => {
           is_resizing = false
           document.body.style.userSelect = ``
           document.body.style.cursor = ``
-
           resize_handle.style.opacity = ``
           resize_handle.style.pointerEvents = ``
           resize_handle.classList.remove(`active`)
           App.resize_scope()
           App.check_max_button()
-
           document.removeEventListener(`mousemove`, mouse_move)
           document.removeEventListener(`mouseup`, mouse_up)
         }

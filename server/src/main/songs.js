@@ -46,7 +46,6 @@ App.fetch_song_code = async (song_name) => {
 
     let content = await response.text()
     let clean_name = App.clean_song_name(song_name)
-
     let cache = {}
     cache.name = song_name
     cache.clean_name = clean_name

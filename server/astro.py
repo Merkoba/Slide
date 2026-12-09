@@ -4,7 +4,7 @@ import math
 import json
 import numpy as np  # type: ignore
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 # Only needed if you run this inside flask to prevent double-execution
 from werkzeug.serving import is_running_from_reloader  # type: ignore
@@ -149,7 +149,7 @@ NOTES = [
 class Astro:
     _instance = None  # Singleton tracker
 
-    def __new__(cls) -> "Astro":
+    def __new__(cls) -> Self:
         if cls._instance is None:
             cls._instance = super().__new__(cls)
 
@@ -221,13 +221,10 @@ class Astro:
             self.current_ra = 0  # Reset RA to start
             self.current_dec += self.dec_step  # Move Camera Up vertically
 
-            # Check if we hit the North Pole (End of Universe)
+            # Past the North Pole (End of Universe): loop back to the South Pole.
+            # Alternatives would be bouncing back down (needs a 'direction' state) or stopping.
             if self.current_dec > 90:
-                # OPTION 1: Loop back to South Pole (Infinite Loop)
                 self.current_dec = -90
-
-                # OPTION 2: Bounce back down? (Requires adding a 'direction' state)
-                # OPTION 3: Stop?
 
         return {
             "center_ra": self.current_ra,  # Return where we are looking
@@ -244,6 +241,7 @@ class Astro:
 
         for star in self.stars:
             ra_diff = abs(star["ra"] - target_ra)
+
             if ra_diff > 180:
                 ra_diff = 360 - ra_diff
 
@@ -305,9 +303,9 @@ class Astro:
         center_star = stars[0]
         loner_star = stars[0]
         brightest_star = stars[0]
-
         min_dist_to_center = float("inf")
         max_isolation_dist = -1.0
+
         # Initialize with the first star's magnitude (Lower magnitude = Brighter)
         min_magnitude = mag_values[0]
 
@@ -361,7 +359,6 @@ class Astro:
 
                 d_ra = raw_d_ra * local_cos
                 d_dec = star["dec"] - other_star["dec"]
-
                 distance = math.sqrt((d_ra**2) + (d_dec**2))
 
                 if distance < nearest_neighbor_dist:
@@ -386,23 +383,17 @@ class Astro:
 
         ra_values = [s["ra"] for s in stars]
         ra_avg = round(self.get_ra_average(ra_values))
-
         dec_values = [s["dec"] for s in stars]
         dec_avg = round(self.get_dec_average(dec_values))
-
         mag_values = [s["mag"] for s in stars]
         mag_avg = round(self.get_mag_average(mag_values))
-
         awards = self.calculate_star_awards(stars, ra_avg, dec_avg, mag_values)
         tag = f"{ra_avg}_{dec_avg}_${mag_avg}"
-
         rng_1 = random.Random(f"{tag}_1")
         rng_2 = random.Random(f"{tag}_2")
         rng_3 = random.Random(f"{tag}_3")
-
         min_cpm, max_cpm = 18, 48
         cpm = list(range(min_cpm, max_cpm + 1))
-
         min_p, max_p, step = 0, 1, 0.1
 
         points = [
@@ -524,6 +515,7 @@ class Astro:
 
         name = self.namer.generate_name(ra_avg, dec_avg, mag_avg)
         data.beat_title = name
+
         data.beat_code = f"""/* {name}
 RA: {ra_avg} | DEC: {dec_avg} | MAG: {mag_avg}
 North Star: {self.name(awards["north_star"])}

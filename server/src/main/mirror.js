@@ -1,9 +1,9 @@
 import {EditorView} from "codemirror"
 import {Decoration} from "@codemirror/view"
 import {StateField, StateEffect} from "@codemirror/state"
-
 App.mirror_enabled = true
 App.last_mirror_signature = ``
+
 // Highlights don't need display refresh rate; ~30Hz is visually identical and far cheaper
 App.mirror_frame_interval = 1000 / 30
 App.mirror_last_frame_ts = 0
@@ -54,7 +54,6 @@ App.setup_drawer = () => {
     }
 
     valid_locations.sort((a, b) => (a.start - b.start) || (a.end - b.end))
-
     let locations = []
     let sig_parts = []
     let prev_start = -1

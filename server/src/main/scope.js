@@ -14,7 +14,6 @@ App.scope_active_interval = 1000 / 30
 App.scope_idle_interval = 1000 / 15
 App.scope_sweep_gradient = null
 App.scope_sweep_gradient_height = 0
-
 App.scope_color = `rgb(204, 198, 239)`
 App.scope_background = `rgb(20, 20, 20)`
 App.scope_click_color_1 = `rgba(162, 171, 234, 0.5)`
@@ -24,7 +23,6 @@ App.scope_click_color_4 = `rgba(91, 163, 240, 1)`
 App.scope_click_color_5 = `rgba(114, 248, 146, 1)`
 App.scope_click_color_6 = `rgba(255, 255, 255, 1)`
 App.scope_click_level = 1
-
 App.scope_sine_time = 0
 App.scope_clicks = []
 App.scope_click_size = 16
@@ -39,7 +37,6 @@ App.scope_click_rotation_speed = 0.001
 App.scope_click_time = 3 * 1000
 App.scope_click_level_time = 3 * 1000
 App.gesture_scope_clicks = []
-
 App.scope_title_font_size = 18
 App.scope_title_font = `monospace`
 App.scope_title_padding_top = 12
@@ -272,7 +269,6 @@ App.handle_scope_click = (event) => {
   let rect = canvas.getBoundingClientRect()
   let x = event.clientX - rect.left
   let y = event.clientY - rect.top
-
   App.push_scope_click({x, y, timestamp: Date.now()})
 }
 
@@ -313,7 +309,6 @@ App.handle_scope_mouse_move = (event) => {
     if (App.scope_last_point) {
       let last_x = App.scope_last_point.x
       let last_y = App.scope_last_point.y
-
       let dx = x - last_x
       let dy = y - last_y
       let distance = Math.sqrt(dx * dx + dy * dy)
@@ -363,7 +358,6 @@ App.draw_star = (ctx, x, y, radius, spikes, outer_radius, rotation_offset = 0) =
     let y1 = y + Math.sin(rot) * outer_radius
     ctx.lineTo(x1, y1)
     rot += step
-
     let x2 = x + Math.cos(rot) * radius
     let y2 = y + Math.sin(rot) * radius
     ctx.lineTo(x2, y2)
@@ -386,7 +380,6 @@ App.draw_scope_frame = (timestamp = 0) => {
 
   let is_active = App.is_playing() || (App.scope_clicks.length > 0)
   let target_interval = is_active ? App.scope_active_interval : App.scope_idle_interval
-
   let elapsed = App.scope_last_frame_ts ? timestamp - App.scope_last_frame_ts : target_interval
 
   // 1ms slack: rAF timestamps jitter slightly below exact multiples of the vsync period
@@ -482,6 +475,7 @@ App.draw_scope_frame = (timestamp = 0) => {
   // 3. Draw Sweep (Progress Bar)
   if (App.scheduler && App.is_playing()) {
     let loop_len = 4
+
     // scheduler.now() already returns cycles, so no cps multiplication
     let cycles = App.scheduler.now() - (App.seek_offset || 0)
     let progress = (((cycles % loop_len) + loop_len) % loop_len) / loop_len
@@ -514,7 +508,6 @@ App.draw_scope_frame = (timestamp = 0) => {
     for (let click of App.scope_clicks) {
       let age = now - click.timestamp
       let angle = click.level > 1 ? age * App.scope_click_rotation_speed : 0
-
       ctx.fillStyle = App[`scope_click_color_${click.level}`]
       App.draw_star(ctx, click.x, click.y, 3, 5, App.scope_click_size, angle)
       ctx.fill()
@@ -527,7 +520,6 @@ App.draw_scope_frame = (timestamp = 0) => {
     ctx.fillStyle = App.css_text_color
     ctx.textAlign = `left`
     ctx.textBaseline = `top`
-
     let x = App.scope_title_padding_top || 10
     let y = App.scope_title_padding_top || 10
     ctx.fillText(String(App.status), x, y)

@@ -29,7 +29,6 @@
       let is_main_context = !window.master_fx
 
       // --- 1. Create Nodes ---
-
       let filter_node = ctx.createBiquadFilter()
       filter_node.type = `lowpass`
       filter_node.frequency.value = 22050 // Start fully open
@@ -39,18 +38,15 @@
       eq_low.type = `lowshelf`
       eq_low.frequency.value = 320
       eq_low.gain.value = 0
-
       let eq_mid = ctx.createBiquadFilter()
       eq_mid.type = `peaking`
       eq_mid.frequency.value = 1000
       eq_mid.Q.value = 1.0
       eq_mid.gain.value = 0
-
       let eq_high = ctx.createBiquadFilter()
       eq_high.type = `highshelf`
       eq_high.frequency.value = 4000
       eq_high.gain.value = 0
-
       let panner_node = ctx.createStereoPanner()
       panner_node.pan.value = 0
 
@@ -61,7 +57,6 @@
 
       let lfo_gain = ctx.createGain()
       lfo_gain.gain.value = 0
-
       lfo.connect(lfo_gain)
       lfo_gain.connect(panner_node.pan)
       lfo.start()
@@ -86,12 +81,10 @@
 
       let delay_wet_gain = ctx.createGain()
       delay_wet_gain.gain.value = 0
-
       let master_gain = ctx.createGain()
       master_gain.gain.value = 1.0
 
       // --- 2. Routing ---
-
       // Chain: Input -> Filter -> EQ -> Panning -> Master
       filter_node.connect(eq_low)
       eq_low.connect(eq_mid)
@@ -102,15 +95,13 @@
       // Master -> Speakers (the scope attaches its own analyser to master_gain)
       master_gain.connect(super.destination)
 
-      // Delay Internal Routing
+      // Delay internal routing:
       // 1. Send from Panner to Delay
       // 2. Delay -> Feedback -> Filter -> Delay (Loop)
       // 3. Delay -> WetGain -> Master
-
-      // The send (Panner -> Delay) and the feedback loop
-      // are connected dynamically in toggle_delay.
-      // The feedback loop is only closed while delay is in use: a cycle containing
-      // a DelayNode never goes idle, so leaving it closed costs CPU forever
+      // The send and the loop's closing link (Filter -> Delay) are connected only
+      // while delay is in use (see toggle_delay): a cycle containing a DelayNode
+      // never goes idle, so leaving it closed would cost CPU forever
       delay_node.connect(delay_feedback)
       delay_feedback.connect(delay_filter)
 
@@ -118,7 +109,6 @@
       delay_wet_gain.connect(master_gain)
 
       // --- 3. Compatibility ---
-
       Object.defineProperty(filter_node, `maxChannelCount`, {
         get: () => super.destination.maxChannelCount,
       })
@@ -129,7 +119,6 @@
       })
 
       // --- 4. Expose Controls ---
-
       if (is_main_context) {
         let reverb_state = {
           timer: null,
@@ -161,7 +150,6 @@
           toggle_cutoff: (enable) => {
             let now = ctx.currentTime
             let ramp_time = 0.4
-
             filter_node.frequency.cancelScheduledValues(now)
             filter_node.Q.cancelScheduledValues(now)
 
@@ -172,7 +160,6 @@
             else {
               filter_node.frequency.setTargetAtTime(22050, now, ramp_time)
               filter_node.Q.setTargetAtTime(0, now, ramp_time)
-
               filter_node.frequency.setValueAtTime(22050, now + (ramp_time * 5))
               filter_node.Q.setValueAtTime(0, now + (ramp_time * 5))
             }
@@ -220,13 +207,11 @@
             let now = ctx.currentTime
             lfo.frequency.cancelScheduledValues(now)
             lfo_gain.gain.cancelScheduledValues(now)
-
             lfo.frequency.setTargetAtTime(rate_hz, now, 0.1)
             lfo_gain.gain.setTargetAtTime(depth, now, 0.1)
           },
           toggle_reverb: (enable, volume = 0.5, ramp = 0.1) => {
             let now = ctx.currentTime
-
             reverb_gain.gain.cancelScheduledValues(now)
 
             if (reverb_state.disconnect_timer) {
@@ -288,7 +273,6 @@
           toggle_delay: (enable, volume = 0.5, time = 0.3, feedback = 0.4) => {
             let now = ctx.currentTime
             let ramp = 0.1
-
             delay_wet_gain.gain.cancelScheduledValues(now)
             delay_node.delayTime.setTargetAtTime(time, now, ramp)
             delay_feedback.gain.setTargetAtTime(feedback, now, ramp)

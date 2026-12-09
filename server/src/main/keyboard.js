@@ -53,6 +53,7 @@ App.start_keyboard = () => {
 
 App.custom_completion_source = (context) => {
   let regex = /(note|bank|sound)\s*\(\s*["']([^"']*)$/
+
   // 1. Ask CodeMirror if the text before cursor matches our pattern
   let match_object = context.matchBefore(regex)
 

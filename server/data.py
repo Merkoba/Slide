@@ -11,7 +11,6 @@ status_path = os.getenv("STATE_FILE", "status.json")
 def persist_status() -> None:
     """Persist the latest beat data as JSON so it can be served without a fresh fetch."""
     path = Path(status_path)
-
     payload = {"title": beat_title, "code": beat_code}
 
     try:
@@ -26,7 +25,6 @@ def persist_status() -> None:
 def read_status_file() -> None:
     global beat_title
     global beat_code
-
     """Read JSON from disk and update the data object attributes."""
     path = Path(status_path)
 

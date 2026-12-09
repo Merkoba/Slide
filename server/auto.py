@@ -1,50 +1,43 @@
 from __future__ import annotations
-
 import os
 import random
 import threading
 import logging
 from pathlib import Path
-
 from flask import Blueprint, Response, jsonify  # type: ignore
-
-bp = Blueprint("auto", __name__)
-
 from watchdog.events import FileSystemEventHandler  # type: ignore
 from watchdog.observers import Observer  # type: ignore
 from litellm import completion  # type: ignore
 from typing import Any
-
 import utils
 import astro
 import data
 
+bp = Blueprint("auto", __name__)
 SECONDS = 45
 MAX_HISTORY = 3
 USE_INSTRUCTIONS = True
 DIRECTOR_INTENSITY = "medium"
 USE_DIRECTOR = True
-
 GOOGLE_MODEL = "gemini/gemini-2.0-flash"
 CLAUDE_MODEL = "anthropic/claude-sonnet-4-20250514"
 LLAMA_MODEL = "openai/meta-llama-3.1"
 MODEL = os.getenv("LITELLM_MODEL", LLAMA_MODEL)
-
 GOOGLE_API_KEY = ""
 CLAUDE_API_KEY = ""
 GOOGLE_API_KEY_FILE = os.getenv("LITELLM_KEY_FILE", "keys/google_api_key.txt")
 CLAUDE_API_KEY_FILE = os.getenv("LITELLM_KEY_FILE", "keys/claude_api_key.txt")
 INSTRUCTIONS = ""
 INSTRUCTIONS_FILE = os.getenv("INSTRUCTIONS_FILE", "instructions.txt")
-
 ENABLE_AUTO = True
 AUTO_REQUESTED = False
 AUTO_STOP_TIMER: threading.Timer | None = None
 AUTO_STOP_DELAY = 30  # minutes
 
-AUTO_METHOD = "astro"  # either 'ai' or 'astro'
-# auto uses ai to evolve the music
+# Either 'ai' or 'astro':
+# ai uses an LLM to evolve the music
 # astro uses astronomic data to create sounds
+AUTO_METHOD = "astro"
 
 DEFAULT_ANSWER = """// This is supposed to run an AI service to update the code periodically
 // But right now this is not runnning to avoid expenses
@@ -158,6 +151,7 @@ def get_director_instruction(intensity: str = "medium") -> str:
     """
     Selects a strategy and appends an intensity modifier to guide the AI.
     """
+
     # Combine all strategies or select based on a 'mode' if you add that later
     all_strategies = RHYTHMIC_STRATEGIES + TIMBRAL_STRATEGIES + STRUCTURAL_STRATEGIES
     selected_strategy = random.choice(all_strategies)
@@ -176,7 +170,6 @@ def get_director_instruction(intensity: str = "medium") -> str:
 
 def run_ai_prompt() -> str:
     """Send the hardcoded prompt through LiteLLM and capture the text body."""
-
     utils.echo("Getting answer")
     model = resolve_model_name(MODEL)
 
@@ -302,7 +295,6 @@ def start_worker_if_needed() -> None:
 
 def start_auto() -> None:
     """Start watching the state file for external changes."""
-
     global STATUS_OBSERVER
 
     if STATUS_OBSERVER and STATUS_OBSERVER.is_alive():
@@ -311,7 +303,6 @@ def start_auto() -> None:
     status_path = Path(data.status_path)
     watch_dir = str(status_path.parent.resolve())
     status_filename = status_path.name
-
     handler = StatusFileHandler(status_filename)
     STATUS_OBSERVER = Observer()
     STATUS_OBSERVER.schedule(handler, watch_dir, recursive=False)
@@ -321,7 +312,6 @@ def start_auto() -> None:
 
 def load_status() -> str:
     """Return the cached AI response from disk if available."""
-
     data.read_status_file()
     cached = data.beat_code
     record_history(cached)
@@ -370,7 +360,6 @@ def stop() -> None:
     """Stop the AI worker and status file observer."""
     global STATUS_OBSERVER
     global WORKER_THREAD
-
     STOP_EVENT.set()
 
     if STATUS_OBSERVER:
@@ -386,9 +375,7 @@ def stop() -> None:
 
 def load_instructions() -> None:
     """Load customizable instructions used to build the AI prompt."""
-
     global INSTRUCTIONS
-
     instructions_path = Path(INSTRUCTIONS_FILE)
 
     try:
@@ -410,19 +397,14 @@ def load_instructions() -> None:
 
 def load_api_key() -> None:
     """Load the provider key from api_key.txt, raising if it cannot be read."""
-
     global GOOGLE_API_KEY
     global CLAUDE_API_KEY
-
     key_path = Path(GOOGLE_API_KEY_FILE)
     key = ""
 
     try:
         key = key_path.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
-        pass
-
-    if not key:
         pass
 
     GOOGLE_API_KEY = key
@@ -434,15 +416,11 @@ def load_api_key() -> None:
     except FileNotFoundError:
         pass
 
-    if not key_2:
-        pass
-
     CLAUDE_API_KEY = key_2
 
 
 def resolve_model_name(raw_name: str) -> str:
     """Normalize user-provided identifiers to LiteLLM's provider format."""
-
     name = raw_name.strip()
 
     if name.startswith("google/"):

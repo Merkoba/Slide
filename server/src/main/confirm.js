@@ -6,10 +6,8 @@ App.create_confirm_modal = () => {
   body.id = `modal-body-confirm`
   let message = DOM.create(`div`, ``, `modal-message-confirm`)
   let buttons = DOM.create(`div`, `modal-buttons`)
-
   let cancel_button = DOM.create(`button`, `modal-button`, `modal-button-confirm`)
   cancel_button.textContent = `Cancel`
-
   let ok_button = DOM.create(`button`, `modal-button`, `modal-button-confirm`)
   ok_button.textContent = `Ok`
 

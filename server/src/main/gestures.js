@@ -129,7 +129,6 @@ App.check_scope_panning = () => {
 
 App.circle_gesture = (clicks) => {
   let len = clicks.length
-
   let min_x = Infinity
   let max_x = -Infinity
   let min_y = Infinity
@@ -214,7 +213,6 @@ App.triangle_gesture = (clicks) => {
   let get_sq_dist = (p1, p2) => {
     let dx = p1.x - p2.x
     let dy = p1.y - p2.y
-
     return (dx * dx) + (dy * dy)
   }
 
@@ -239,6 +237,7 @@ App.triangle_gesture = (clicks) => {
       x: p1.x - p2.x,
       y: p1.y - p2.y,
     }
+
     let v2 = {
       x: p3.x - p2.x,
       y: p3.y - p2.y,
@@ -254,7 +253,6 @@ App.triangle_gesture = (clicks) => {
 
     let cosine = dot / (mag1 * mag2)
     cosine = Math.max(-1, Math.min(1, cosine))
-
     return Math.acos(cosine) * (180 / Math.PI)
   }
 
@@ -279,7 +277,6 @@ App.triangle_gesture = (clicks) => {
     if (max_sq_dist > (tolerance * tolerance)) {
       let left = simplify_path(points.slice(0, index + 1), tolerance)
       let right = simplify_path(points.slice(index), tolerance)
-
       return left.slice(0, left.length - 1).concat(right)
     }
 
@@ -288,7 +285,6 @@ App.triangle_gesture = (clicks) => {
 
   let detect_triangle = () => {
     let len = clicks.length
-
     let min_x = Infinity
     let max_x = -Infinity
     let min_y = Infinity
@@ -360,7 +356,6 @@ App.square_gesture = (clicks) => {
 
     let t = (((p.x - a.x) * (b.x - a.x)) + ((p.y - a.y) * (b.y - a.y))) / len_sq
     t = Math.max(0, Math.min(1, t))
-
     return get_sq_dist(p, {x: a.x + (t * (b.x - a.x)), y: a.y + (t * (b.y - a.y))})
   }
 
@@ -392,7 +387,6 @@ App.square_gesture = (clicks) => {
   }
 
   // --- Detection Logic ---
-
   let min_x = Infinity
   let max_x = -Infinity
   let min_y = Infinity
@@ -446,12 +440,10 @@ App.square_gesture = (clicks) => {
     let prev = simple_shape[i - 1]
     let curr = simple_shape[i]
     let next = simple_shape[i + 1]
-
     let dx1 = curr.x - prev.x
     let dy1 = curr.y - prev.y
     let dx2 = next.x - curr.x
     let dy2 = next.y - curr.y
-
     let dot = (dx1 * dx2) + (dy1 * dy2)
     let mag1 = Math.hypot(dx1, dy1)
     let mag2 = Math.hypot(dx2, dy2)

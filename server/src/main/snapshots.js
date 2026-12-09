@@ -5,7 +5,6 @@ App.max_snapshot_size = 20 * 10000
 App.max_snapshots = 1000
 App.max_snapshot_title = 500
 App.displayed_snapshots = 100
-
 App.snapshots_db = null
 
 App.init_db = () => {
@@ -68,7 +67,6 @@ App.get_snapshot_hash = async (data) => {
   let hash_buffer = await crypto.subtle.digest(`SHA-256`, msg_buffer)
   let hash_array = Array.from(new Uint8Array(hash_buffer))
   let hash_hex = hash_array.map(b => b.toString(16).padStart(2, `0`)).join(``)
-
   return hash_hex
 }
 

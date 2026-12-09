@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import re
 import json
 import atexit
@@ -7,7 +6,6 @@ import logging
 from pathlib import Path
 from typing import Any
 from flask import Response, send_from_directory, render_template, request  # type: ignore
-
 import auto
 import utils
 from app import app
@@ -23,14 +21,11 @@ logging.basicConfig(
 @app.route("/", methods=["GET"])  # type: ignore
 def index() -> Any:
     """Serve the main HTML page."""
-
     song_name = request.args.get("song", "")
     song_value = re.sub(r"_+", " ", song_name) if song_name else ""
     song_value = song_value.title()
-
     title = request.args.get("title", "")
     title_value = re.sub(r"_+", " ", title) if title else ""
-
     song_display = song_value or title_value or ""
 
     return render_template(
@@ -81,7 +76,6 @@ def list_songs() -> Response:
     song_paths = list(songs_dir.glob("*.js"))
     song_paths.sort(key=lambda path: path.stat().st_mtime, reverse=True)
     song_files = [path.stem for path in song_paths[:SONG_LIST_LIMIT]]
-
     return Response(json.dumps(song_files), mimetype="application/json")
 
 

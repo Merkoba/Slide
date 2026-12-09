@@ -50,13 +50,12 @@ App.show_tooltip = (e) => {
 
   let target = e.target
 
-  // Fix 1: Check if the element is still part of the document
+  // Skip elements that were removed from the document
   if (!target.isConnected) {
     return
   }
 
-  // Fix 2: Check if the element is actually visible (has size)
-  // getBoundingClientRect returns 0 width/height for hidden elements
+  // Skip hidden elements (getBoundingClientRect returns 0 width/height for them)
   let rect = target.getBoundingClientRect()
 
   if ((rect.width === 0) && (rect.height === 0)) {
@@ -72,9 +71,7 @@ App.show_tooltip = (e) => {
   text = text.replace(/\\n/g, `\n`)
   App.tooltip_el.textContent = text
   App.tooltip_el.style.display = `block`
-
   let {top, left} = App.get_tooltip_position(target)
-
   App.tooltip_el.style.top = `${top}px`
   App.tooltip_el.style.left = `${left}px`
 }

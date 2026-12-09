@@ -1,6 +1,5 @@
 import * as strudelMini from "@strudel/mini"
 import {aliasBank} from "@strudel/webaudio"
-
 App.play_state = `stopped`
 App.play_running = false
 App.last_playing = ``
@@ -214,10 +213,8 @@ App.init_player = async () => {
   try {
     await App.setup_eval()
     await initAudio()
-
     strudelMini.miniAllStrings()
     let sd = `/samples`
-
     await registerSynthSounds()
     await registerSoundfonts()
     await samples(`${sd}/tidal-drum-machines.json`)
@@ -227,7 +224,6 @@ App.init_player = async () => {
     await samples(`${sd}/mridangam.json`)
     await samples(`${sd}/strudel.json`)
     await aliasBank(`${sd}/tidal-drum-machines-alias.json`)
-
     App.audio_started = true
     App.apply_volume()
     App.init_scope()
@@ -289,7 +285,6 @@ App.run_eval = async (code) => {
 App.rewind_player = (seconds = 1) => {
   let current_cps = App.scheduler.cps || 1
   let cycles_to_shift = seconds * current_cps
-
   App.seek_offset += cycles_to_shift
   App.update_playback()
 }
@@ -297,7 +292,6 @@ App.rewind_player = (seconds = 1) => {
 App.forward_player = (seconds = 1) => {
   let current_cps = App.scheduler.cps || 1
   let cycles_to_shift = seconds * current_cps
-
   App.seek_offset -= cycles_to_shift
   App.update_playback()
 }

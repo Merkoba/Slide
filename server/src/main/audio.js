@@ -71,7 +71,6 @@ App.set_panning = (value, delay = 0) => {
 
   if (delay > 0) {
     clearInterval(App.panning_interval)
-
     let step = value / (delay * 1000 / 50) // Calculate step size for 50ms intervals
     let current_value = value
 

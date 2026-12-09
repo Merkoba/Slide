@@ -1,7 +1,6 @@
 import "./process-env.js"
 import {LZString} from "../libs/lz-string.js"
 import {initAudio, samples, registerSynthSounds, getAudioContext} from "superdough"
-
 import * as strudelCore from "@strudel/core"
 import * as strudelMini from "@strudel/mini"
 import * as strudelWebAudio from "@strudel/webaudio"
@@ -9,12 +8,10 @@ import * as strudelTonal from "@strudel/tonal"
 import * as strudelDraw from '@strudel/draw'
 import * as strudelHydra from '@strudel/hydra'
 import {transpiler} from "@strudel/transpiler"
-
 import {webaudioRepl} from "@strudel/webaudio"
 import {registerSoundfonts} from "@strudel/soundfonts"
 import {Drawer, cleanupDraw} from "@strudel/draw"
 import {initHydra, clearHydra, H as H_hydra} from "@strudel/hydra"
-
 App.last_eval_error = ``
 
 App.handle_eval_error = (err) => {
@@ -32,7 +29,6 @@ const {evaluate, scheduler} = webaudioRepl({
 
 App.evaluate = evaluate
 App.scheduler = scheduler
-
 App.app_name = `Slide`
 App.current_song = ``
 App.events_started = false
@@ -257,7 +253,6 @@ App.start_events = async () => {
   App.load_all_storage()
   App.setup_modals()
   App.start_visual()
-
   let btn_play = DOM.el(`#btn-play`)
 
   DOM.ev(btn_play, `click`, async () => {
@@ -542,6 +537,7 @@ window.registerSynthSounds = registerSynthSounds
 window.initAudio = initAudio
 window.samples = samples
 window.getAudioContext = getAudioContext
+
 window.hush = () => {
   App.scheduler.stop()
 }

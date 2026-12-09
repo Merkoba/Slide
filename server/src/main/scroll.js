@@ -7,6 +7,7 @@ App.code_scroll_pause_until = 0
 App.code_scroll_wheel_pause_ms = 1000
 App.code_scroll_song_pause_ms = 1.2 * 1000
 App.code_scroll_pending_delay_ms = 0
+
 // Sub-pixel scroll accumulator: scrollTop is rounded by the browser, so track the true position here
 App.code_scroll_pos = 0
 App.code_scroll_max = 0
@@ -39,6 +40,7 @@ App.reset_code_scroll_for_content = (options = {}) => {
   App.code_scroll_pending_delay_ms = 0
   App.code_scroll_direction = direction
   App.code_scroll_last_ts = 0
+
   // Content may have changed; force a fresh measurement on the next tick
   App.code_scroll_max_ts = 0
 
@@ -92,6 +94,7 @@ App.code_scroll_tick = (timestamp) => {
   }
 
   App.code_scroll_pause_until = 0
+
   // Cap delta so a stalled/backgrounded tab doesn't cause a big jump
   let delta = Math.min(100, timestamp - App.code_scroll_last_ts)
   App.code_scroll_last_ts = timestamp

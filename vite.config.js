@@ -2,6 +2,7 @@
 import { defineConfig } from "vite"
 import path from "node:path"
 import fg from "fast-glob"
+
 // Import the plugin found in the official config
 import bundleAudioWorkletPlugin from "vite-plugin-bundle-audioworklet"
 
@@ -19,13 +20,11 @@ export default defineConfig(() => {
         if (id === entry_file) {
           const lib_files = fg.sync(`./server/src/libs/*.js`)
           const main_files = fg.sync([`./server/src/main/*.js`])
-
           let lines = []
           lines.push(`import "./server/src/app.js"`)
           lines.push(`import "./server/src/mixer.js"`)
           lib_files.forEach((file) => lines.push(`import "./${file}"`))
           main_files.forEach((file) => lines.push(`import "./${file}"`))
-
           return { code: lines.join(`\n`), map: null }
         }
       },

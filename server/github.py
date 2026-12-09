@@ -1,15 +1,12 @@
 from __future__ import annotations
-
 import requests  # type: ignore
 from flask import Blueprint, request, redirect, jsonify, session  # type: ignore
 from typing import Any
-
 import utils
 
 GITHUB_AUTH_URL = "https://github.com/login/oauth/authorize"
 GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
 GITHUB_API_URL = "https://api.github.com"
-
 bp = Blueprint("github", __name__)
 
 
@@ -17,7 +14,6 @@ bp = Blueprint("github", __name__)
 def github_login() -> Any:
     """Step 1: Redirect user to GitHub to approve permissions."""
     scope = "gist"
-
     client_id = utils.CREDS["github_client_id"]
     return redirect(f"{GITHUB_AUTH_URL}?client_id={client_id}&scope={scope}")
 
@@ -68,6 +64,7 @@ def github_callback() -> Any:
 @bp.route("/create_gist", methods=["POST"])  # type: ignore
 def create_gist() -> Any:
     """Step 3: Proxy the request to GitHub using the stored token."""
+
     if "github_token" not in session:
         return jsonify({"error": "User not logged in"}), 401
 

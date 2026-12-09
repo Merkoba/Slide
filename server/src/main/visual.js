@@ -3,6 +3,7 @@ App.animation_frames = 0
 App.visual_frame_interval = 1000 / 30
 App.visual_last_frame_ts = 0
 App.visual_time_ms = 0
+
 // Render the background at reduced resolution and let CSS upscale it (~4x less pixel work)
 App.visual_scale = 0.5
 
@@ -76,9 +77,6 @@ App.start_visual = () => {
   App.background_canvas = App.get_bg_canvas()
   App.background_canvas_ctx = App.get_bg_context()
 
-  // Fix: Removed the anonymous resize listener that was here.
-  // We only use the named listener below to ensure we can track it.
-
   if (!App.resize_listener) {
     // Coalesce resize bursts into one canvas resize per frame
     App.resize_listener = () => {
@@ -144,14 +142,13 @@ App.apply_visual = (mode) => {
     App.animation_id = null
   }
 
-  // Fix: Reset frame counter to prevent floating point jitter after long sessions
+  // Reset animation time so values stay small (no float jitter after long sessions)
   App.animation_frames = 0
   App.visual_last_frame_ts = 0
   App.visual_time_ms = 0
 
   App.flow_particles = null
   App.bg_orbs = null
-
   App.visual = mode
   App.stor_save_visual()
 
@@ -190,7 +187,6 @@ App.anim_bio_tunnel = (c, w, h, f) => {
   for (let layer = 0; layer < 2; layer++) {
     let shards = 12
     let direction = layer % 2 === 0 ? 1 : -1
-
     let r_base = (layer + 1) * 40
     let hue_base = t * 80
     let fill_style_prefix = `hsla(`
@@ -209,13 +205,11 @@ App.anim_bio_tunnel = (c, w, h, f) => {
       let y1 = cy + (sin_a * r)
       let x2 = cx + (cos_a2 * (r * 0.5))
       let y2 = cy + (sin_a2 * (r * 0.5))
-
       c.beginPath()
       c.moveTo(cx, cy)
       c.lineTo(x1, y1)
       c.lineTo(x2, y2)
       c.closePath()
-
       let hue = (hue_base + (s * 20)) % 360
       c.strokeStyle = `${fill_style_prefix}${hue}, 70%, 60%, 0.6)`
       c.stroke()
@@ -234,8 +228,7 @@ App.anim_bio_tunnel = (c, w, h, f) => {
 
   let hue_t = t * 50
 
-  // FIX: Restore exact frequency from original code (angle * 4)
-  // angle = j / 64 * 2PI.
+  // Ring distortion frequency is angle * 4, with angle = j / 64 * 2PI:
   // angle * 4 = j * (8PI / 64) = j * (PI / 8)
   let wave_freq = Math.PI / 8
   let distortion_phase = t * 3
@@ -258,18 +251,14 @@ App.anim_bio_tunnel = (c, w, h, f) => {
     }
 
     let r_distortion_scale = 20 * scale
-
     c.beginPath()
     c.lineWidth = 2
-
     let hue = (hue_t + (z * 0.5)) % 360
     c.strokeStyle = `hsla(${hue}, 80%, 60%, ${alpha})`
 
     for (let j = 0; j < tunnel_len; j++) {
       let base_x = App.tunnel_geo[j * 2]
       let base_y = App.tunnel_geo[(j * 2) + 1]
-
-      // FIX: Use the corrected wave_freq
       let distortion = Math.sin(distortion_phase + (j * wave_freq)) * r_distortion_scale
       let r = r_base_frame + distortion
 
@@ -300,20 +289,17 @@ App.anim_flux_surface = (c, w, h, f) => {
   let time = f * 0.03
   let time_doubled = time * 2
   let max_amp = 65
-
   c.lineWidth = 2
 
   for (let y = -max_amp; y < (h + max_amp); y += line_gap) {
     let y_factor = y * 0.01
     let hue = ((y * 0.2) + (f * 0.5)) % 360
-
     c.strokeStyle = `hsla(${hue}, 60%, 60%, 0.8)`
     c.beginPath()
 
     for (let x = 0; x <= w; x += step_x) {
       let wave_1 = Math.sin((x * 0.005) + time) * 50
       let wave_2 = Math.sin(((x * 0.02) - time_doubled) + y_factor) * 15
-
       c.lineTo(x, (y + wave_1) + wave_2)
     }
 
@@ -326,14 +312,13 @@ App.anim_flux_surface = (c, w, h, f) => {
   }
 }
 
-// 2. Optimization: Reduce drawing load
+// Layered rose curves blended additively
 App.anim_hyper_rose = (c, w, h, f) => {
   let cx = w / 2
   let cy = h / 2
   let max_r = Math.max(w, h) * 0.8
   let t = f * 0.002
   let two_pi = Math.PI * 2
-
   let step = 0.05
   c.lineWidth = 2
   c.globalCompositeOperation = `lighter`
@@ -341,24 +326,16 @@ App.anim_hyper_rose = (c, w, h, f) => {
   for (let layer = 0; layer < 8; layer++) {
     let p = layer / 8
     let radius_scale = max_r * (1 - p)
-
     let hue = ((f * 0.2) + (layer * 15)) % 360
     c.strokeStyle = `hsla(${hue}, 80%, 50%, 0.6)`
-
     c.beginPath()
 
-    // Optimization: Pre-calculate constants outside the inner loop if possible
-    // but here we just rely on the step reduction.
     for (let a = 0; a < two_pi; a += step) {
-      // Optimization: Combined math for slightly faster execution
       let r_mod = Math.sin((a * 7) + (t * 5)) * Math.cos((a * 3) - t)
       let r = radius_scale * (0.5 + (0.5 * r_mod))
-
       let theta = a + (t * (layer + 1))
-
       let x = cx + (Math.cos(theta) * r)
       let y = cy + (Math.sin(theta) * r)
-
       c.lineTo(x, y)
     }
 
@@ -369,8 +346,8 @@ App.anim_hyper_rose = (c, w, h, f) => {
   c.globalCompositeOperation = `source-over`
 }
 
-// 3. Optimization: Remove object allocation from the render loop
-// Using for-loops is faster and generates less garbage than .forEach
+// Drifting glow orbs with flow-field particles on top.
+// Uses plain for-loops to avoid per-frame allocations.
 App.anim_liquid_aether = (c, w, h, f) => {
   let particle_count = 50
   let particle_speed = 0.6
@@ -405,7 +382,6 @@ App.anim_liquid_aether = (c, w, h, f) => {
   }
 
   // --- RENDER ---
-
   c.globalCompositeOperation = `source-over`
   c.fillStyle = `rgba(15, 10, 30, 0.1)`
   c.fillRect(0, 0, w, h)
@@ -415,7 +391,6 @@ App.anim_liquid_aether = (c, w, h, f) => {
   // Background Orbs
   c.globalCompositeOperation = `lighter`
 
-  // Use standard for loop to avoid GC allocation
   for (let i = 0; i < App.bg_orbs.length; i++) {
     let orb = App.bg_orbs[i]
     orb.x += orb.vx + (Math.sin(t) * 1)
@@ -440,10 +415,8 @@ App.anim_liquid_aether = (c, w, h, f) => {
 
     let gradient = c.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.radius)
     let pulse = 0.4 + (Math.sin((t * 2) + orb.hue) * 0.2)
-
     gradient.addColorStop(0, `hsla(${orb.hue + f * 0.1}, 80%, 60%, ${pulse})`)
     gradient.addColorStop(1, `rgba(0,0,0,0)`)
-
     c.fillStyle = gradient
     c.beginPath()
     c.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2)
@@ -454,7 +427,6 @@ App.anim_liquid_aether = (c, w, h, f) => {
   c.globalCompositeOperation = `source-over`
   let zoom = 0.0005
 
-  // Use standard for loop
   for (let i = 0; i < App.flow_particles.length; i++) {
     let p = App.flow_particles[i]
     p.life--
@@ -468,19 +440,15 @@ App.anim_liquid_aether = (c, w, h, f) => {
     }
 
     c.beginPath()
-
     let hue = ((f * 0.1) + (p.x * 0.02) + (p.y * 0.02)) % 360
     let fade_in = (p.max_life - p.life) / 50
     let fade_out = p.life / 50
     let alpha = Math.min(fade_in, fade_out, 0.8)
     alpha = Math.max(0, alpha)
-
     c.fillStyle = `hsla(${hue}, 90%, 80%, ${alpha})`
     c.arc(p.x, p.y, p.size, 0, Math.PI * 2)
     c.fill()
-
     let angle = (Math.cos((p.x * zoom) + t) + Math.sin((p.y * zoom) + t)) + p.angle_offset
-
     p.x += Math.cos(angle) * p.speed
     p.y += Math.sin(angle) * p.speed
 
@@ -562,10 +530,8 @@ App.anim_orb_balloons = (c, w, h, f) => {
     )
 
     let dynamic_hue = (orb.hue + (f * 0.5)) % 360
-
     gradient.addColorStop(0, `hsla(${dynamic_hue}, 80%, 60%, 0.6)`)
     gradient.addColorStop(1, `hsla(${dynamic_hue}, 80%, 40%, 0)`)
-
     c.fillStyle = gradient
     c.beginPath()
     c.arc(orb.x, orb.y, current_radius, 0, Math.PI * 2)
@@ -585,11 +551,9 @@ App.anim_aurora_borealis = (c, w, h, f) => {
   // Draw 5 distinct "curtains" of light
   for (let i = 0; i < 5; i++) {
     c.beginPath()
-
     let base_y = h * 0.8 // Start near bottom
     let hue = (f * 0.5 + i * 50) % 360
     c.fillStyle = `hsla(${hue}, 60%, 50%, 0.3)` // Semi-transparent fill
-
     c.moveTo(0, h) // Start bottom-left
 
     // Draw the wavy top edge of the curtain
@@ -708,8 +672,7 @@ App.canvas_effect_1 = () => {
   App.start_canvas_effect_timeout()
 }
 
-// 1. Fix the Timer Leak
-// Always clear existing timeouts before setting new ones to prevents stack buildup
+// Restart the timer that clears canvas effects (any pending one is replaced)
 App.start_canvas_effect_timeout = () => {
   if (App.canvas_effect_timeout) {
     clearTimeout(App.canvas_effect_timeout)

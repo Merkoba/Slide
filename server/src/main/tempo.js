@@ -193,21 +193,23 @@ App.intended_cpm = (code) => {
   // 3. Logic: Check specific formatters.
   // Note: This naive approach picks the first match found.
   // If a file has multiple setters, you might want to find the LAST match in the string.
-
   if (cpm_match) {
     let val = evaluate(cpm_match[1])
+
     if (val !== null) {
       intended_cpm = val
     }
   }
   else if (cps_match) {
     let val = evaluate(cps_match[1])
+
     if (val !== null) {
       intended_cpm = val * 60 // Convert CPS to CPM
     }
   }
   else if (bpm_match) {
     let val = evaluate(bpm_match[1])
+
     if (val !== null) {
       intended_cpm = val / 4 // Convert BPM to CPM (assuming /4)
     }

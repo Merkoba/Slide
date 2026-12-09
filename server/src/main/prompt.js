@@ -13,10 +13,8 @@ App.create_prompt_modal = () => {
   })
 
   let buttons = DOM.create(`div`, `modal-buttons`)
-
   let cancel_button = DOM.create(`button`, `modal-button`, `modal-button-prompt`)
   cancel_button.textContent = `Cancel`
-
   let ok_button = DOM.create(`button`, `modal-button`, `modal-button-prompt`)
   ok_button.textContent = `Ok`
 

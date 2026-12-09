@@ -32,7 +32,6 @@ App.save_storage = (what, value) => {
 }
 
 // Load
-
 App.load_all_storage = () => {
   App.stor_load_auto_endpoint()
   App.stor_load_auto_delay()
@@ -199,7 +198,6 @@ App.stor_load_controls = () => {
 }
 
 // Save
-
 App.stor_save_auto_delay = () => {
   App.save_storage(`auto_delay`, App.auto_delay)
 }
