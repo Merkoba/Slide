@@ -1,3 +1,8 @@
+// Strudel's evalScope copies its exports onto globalThis, and @strudel/pattern
+// exports an `open` signal that replaces window.open once audio starts.
+// Keep the browser's own version from bundle load time.
+App.native_window_open = window.open.bind(window)
+
 App.github_login = () => {
   // 1. Open the auth route in a small popup window
   let width = 600
@@ -5,7 +10,7 @@ App.github_login = () => {
   let left = (window.innerWidth - width) / 2
   let top = (window.innerHeight - height) / 2
 
-  window.open(
+  App.native_window_open(
     `/github/login`,
     `GitHub Auth`,
     `width=${width},height=${height},top=${top},left=${left}`,
