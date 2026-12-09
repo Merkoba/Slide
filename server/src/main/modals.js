@@ -1,3 +1,7 @@
+// jdenticon is a UMD lib: bundled as CommonJS it exports via module.exports
+// and never sets window.jdenticon, so import it explicitly
+import jdenticon from "../libs/jdenticon.js"
+
 App.modal_zindex = 1000
 App.active_modals = []
 App.all_modals = []
