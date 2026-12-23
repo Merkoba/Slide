@@ -1,5 +1,6 @@
 import os
 import json
+import tempfile
 import logging
 from pathlib import Path
 
@@ -13,11 +14,23 @@ def persist_status() -> None:
     path = Path(status_path)
     payload = {"title": beat_title, "code": beat_code}
 
-    try:
-        # Convert dictionary to a JSON-formatted string
-        json_data = json.dumps(payload, indent=2)
-        path.write_text(json_data, encoding="utf-8")
+    json_data = json.dumps(payload, indent=2)
 
+    try:
+        # Write to a temp file in the same directory, then swap it in with
+        # os.replace so the file watcher never reads a half-written file.
+        fd, tmp_name = tempfile.mkstemp(
+            dir=path.resolve().parent, prefix=f".{path.name}.", suffix=".tmp"
+        )
+
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+                tmp_file.write(json_data)
+
+            os.replace(tmp_name, path)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
     except OSError as exc:
         logging.warning("Failed to write status file %s: %s", path, exc)
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 import os
 import random
 import threading
+import time
 import logging
 from pathlib import Path
 from flask import Blueprint, Response, jsonify  # type: ignore
@@ -31,8 +32,10 @@ INSTRUCTIONS = ""
 INSTRUCTIONS_FILE = os.getenv("INSTRUCTIONS_FILE", "instructions.txt")
 ENABLE_AUTO = True
 AUTO_REQUESTED = False
-AUTO_STOP_TIMER: threading.Timer | None = None
 AUTO_STOP_DELAY = 30  # minutes
+AUTO_WATCHDOG_INTERVAL = 60  # seconds
+LAST_STATUS_POLL = 0.0
+AUTO_WATCHDOG_THREAD: threading.Thread | None = None
 
 # Either 'ai' or 'astro':
 # ai uses an LLM to evolve the music
@@ -99,18 +102,15 @@ STRUCTURAL_STRATEGIES = [
 def get_status() -> Response:
     """Expose the most recent status as JSON."""
     global AUTO_REQUESTED
-    global AUTO_STOP_TIMER
+    global LAST_STATUS_POLL
 
-    # Heartbeat logic: Reset the timer on every call if auto is enabled.
-    # If this route isn't called for AUTO_STOP_DELAY minutes, stop_auto() runs.
+    # Heartbeat: just record the poll time. A single watchdog thread stops
+    # auto mode once no client has polled for AUTO_STOP_DELAY minutes.
     with STATE_LOCK:
-        if ENABLE_AUTO:
-            if AUTO_STOP_TIMER:
-                AUTO_STOP_TIMER.cancel()
+        LAST_STATUS_POLL = time.monotonic()
 
-            AUTO_STOP_TIMER = threading.Timer(AUTO_STOP_DELAY * 60, stop_auto)
-            AUTO_STOP_TIMER.daemon = True
-            AUTO_STOP_TIMER.start()
+        if ENABLE_AUTO:
+            start_auto_watchdog()
 
         if not AUTO_REQUESTED:
             if ENABLE_AUTO:
@@ -131,20 +131,44 @@ def get_status() -> Response:
     return jsonify(response)
 
 
-def stop_auto() -> None:
+def start_auto_watchdog() -> None:
+    """Start the idle watchdog thread once. Caller must hold STATE_LOCK."""
+    global AUTO_WATCHDOG_THREAD
+
+    if AUTO_WATCHDOG_THREAD and AUTO_WATCHDOG_THREAD.is_alive():
+        return
+
+    AUTO_WATCHDOG_THREAD = threading.Thread(
+        target=auto_watchdog, name="auto-watchdog", daemon=True
+    )
+
+    AUTO_WATCHDOG_THREAD.start()
+
+
+def auto_watchdog() -> None:
+    """Periodically stop auto mode when /status hasn't been polled recently."""
+    while True:
+        time.sleep(AUTO_WATCHDOG_INTERVAL)
+
+        # Check and stop under one lock hold so a poll arriving in between
+        # can't be stopped right after it restarted auto mode.
+        with STATE_LOCK:
+            idle = time.monotonic() - LAST_STATUS_POLL
+
+            if (not AUTO_REQUESTED) or (idle < AUTO_STOP_DELAY * 60):
+                continue
+
+            stop_auto_locked()
+
+        utils.echo("Auto Stopped.")
+
+
+def stop_auto_locked() -> None:
+    """Stop all auto workers. Caller must hold STATE_LOCK."""
     global AUTO_REQUESTED
-    global AUTO_STOP_TIMER
-
-    with STATE_LOCK:
-        if AUTO_STOP_TIMER:
-            AUTO_STOP_TIMER.cancel()
-            AUTO_STOP_TIMER = None
-
-        stop()
-        astro.stop()
-        AUTO_REQUESTED = False
-
-    utils.echo("Auto Stopped.")
+    stop()
+    astro.stop()
+    AUTO_REQUESTED = False
 
 
 def get_director_instruction(intensity: str = "medium") -> str:
@@ -433,13 +457,7 @@ def resolve_model_name(raw_name: str) -> str:
 
 
 def shutdown_worker() -> None:
-    global AUTO_STOP_TIMER
-
     with STATE_LOCK:
-        if AUTO_STOP_TIMER:
-            AUTO_STOP_TIMER.cancel()
-            AUTO_STOP_TIMER = None
-
         stop()
         astro.stop()
 

@@ -16,8 +16,14 @@ App.github_login = () => {
     `width=${width},height=${height},top=${top},left=${left}`,
   )
 
-  // 2. Listen for a message from that popup
-  window.addEventListener(`message`, function on_message(event) {
+  // 2. Listen for a message from that popup.
+  // Replace any listener left over from a popup that was closed before
+  // finishing, so retries don't stack listeners.
+  if (App.github_message_listener) {
+    window.removeEventListener(`message`, App.github_message_listener)
+  }
+
+  App.github_message_listener = (event) => {
     // Security check: ensure the message comes from your own domain
     if (event.origin !== window.location.origin) {
       return
@@ -26,11 +32,12 @@ App.github_login = () => {
     if (event.data === `github_authorized`) {
       console.log(`GitHub Auth successful`)
       App.github_connected = true
-
-      // Cleanup: remove listener
-      window.removeEventListener(`message`, on_message)
+      window.removeEventListener(`message`, App.github_message_listener)
+      App.github_message_listener = undefined
     }
-  })
+  }
+
+  window.addEventListener(`message`, App.github_message_listener)
 }
 
 // Upload a snapshot as a private gist and show its share URL.

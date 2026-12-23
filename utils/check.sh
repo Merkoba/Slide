@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 export NODE_OPTIONS="--no-warnings"
 
+# Fail loudly instead of reporting a false "lint passed" when node is missing.
+if ! command -v node > /dev/null; then
+  echo "check.sh: node not found on PATH" >&2
+  exit 1
+fi
+
 # Only check files that have changed recently
 last_tag=$(git describe --tags --abbrev=0)
 

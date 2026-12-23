@@ -1,5 +1,3 @@
-App.tempo = App.default_cpm
-App.tempo_debounce_timer = undefined
 App.tempo_commit_delay_ms = 500
 App.min_tempo = 2
 App.max_tempo = 120

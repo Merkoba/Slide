@@ -98,7 +98,7 @@ At the end of a task, after summarizing what was done:
 
 ## Dependencies
 
-When adding or removing dependencies, edit both package.json and flake.nix or whatever file is relevant.
+When adding or removing dependencies, edit the relevant manifest: package.json for JS, server/requirements.txt for Python.
 
 ## Readme
 

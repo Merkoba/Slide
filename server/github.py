@@ -1,4 +1,6 @@
 from __future__ import annotations
+import secrets
+from urllib.parse import urlencode
 import requests  # type: ignore
 from flask import Blueprint, request, redirect, jsonify, session  # type: ignore
 from typing import Any
@@ -13,15 +15,35 @@ bp = Blueprint("github", __name__)
 @bp.route("/login")  # type: ignore
 def github_login() -> Any:
     """Step 1: Redirect user to GitHub to approve permissions."""
-    scope = "gist"
-    client_id = utils.CREDS["github_client_id"]
-    return redirect(f"{GITHUB_AUTH_URL}?client_id={client_id}&scope={scope}")
+    # Random per-login `state` stored in the signed session and checked in the
+    # callback, so an attacker can't complete the flow with their own code
+    # and bind the victim's session to the attacker's GitHub account.
+    state = secrets.token_urlsafe(32)
+    session["github_oauth_state"] = state
+
+    params = {
+        "client_id": utils.CREDS["github_client_id"],
+        "scope": "gist",
+        "state": state,
+    }
+
+    return redirect(f"{GITHUB_AUTH_URL}?{urlencode(params)}")
 
 
 @bp.route("/callback")  # type: ignore
 def github_callback() -> Any:
     """Step 2: Handle the code returned by GitHub."""
     code = request.args.get("code")
+    state = request.args.get("state", "")
+
+    # The state is single-use: pop it so a replayed callback fails too.
+    expected_state = session.pop("github_oauth_state", None)
+
+    if (not expected_state) or (not secrets.compare_digest(state, expected_state)):
+        return "Invalid OAuth state", 400
+
+    if not code:
+        return "Missing code", 400
 
     payload = {
         "client_id": utils.CREDS["github_client_id"],
@@ -68,7 +90,12 @@ def create_gist() -> Any:
     if "github_token" not in session:
         return jsonify({"error": "User not logged in"}), 401
 
-    data = request.json
+    # Tolerate missing, invalid, or non-object JSON bodies instead of a 500.
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Expected a JSON object"}), 400
+
     content = data.get("content", "No code yet")
     filename = data.get("filename", "slide.txt")
 
