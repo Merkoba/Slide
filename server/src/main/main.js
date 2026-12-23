@@ -35,12 +35,14 @@ App.last_code = ``
 App.events_started = false
 App.audio_started = false
 App.fetch_in_flight = false
+App.github_connected = false
 App.default_cpm = 60
 App.tempo = App.default_cpm
 App.tempo_debounce_timer = undefined
 App.color_index = 0
 App.do_partial_updates = false
 App.fetch_delay_seconds = 5
+App.auto_fetch_timeout_ms = 10 * 1000
 App.code_url_max = 1920
 App.default_cpm = 30
 

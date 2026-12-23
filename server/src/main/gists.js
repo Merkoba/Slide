@@ -24,7 +24,8 @@ App.github_login = () => {
     }
 
     if (event.data === `github_authorized`) {
-      console.log(`GitHub Auth successful! Retrying save...`)
+      console.log(`GitHub Auth successful`)
+      App.github_connected = true
 
       // Cleanup: remove listener
       window.removeEventListener(`message`, on_message)
@@ -32,32 +33,40 @@ App.github_login = () => {
   })
 }
 
-// Trigger this to actually save the file
+// Upload a snapshot as a private gist and show its share URL.
+// Never throws: network and server errors are logged and return null.
 App.save_gist = async (content, filename) => {
   let payload = {filename, content}
+  let response
 
-  let response = await fetch(`/github/create_gist`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify(payload),
-  })
-
-  if (response.ok) {
-    let result = await response.json()
-    let raw_url = result.raw_url
-    console.log(`Gist created:`, raw_url)
-    App.show_gist_url(raw_url)
-    return raw_url
+  try {
+    response = await fetch(`/github/create_gist`, {
+      method: `POST`,
+      headers: {
+        "Content-Type": `application/json`,
+      },
+      body: JSON.stringify(payload),
+    })
+  }
+  catch (err) {
+    console.error(`Error saving gist:`, err)
+    return null
   }
 
-  let error_data = await response.json()
-  console.error(`Error saving gist:`, error_data)
+  // Error pages may be HTML instead of JSON, so parse defensively
+  let data = await response.json().catch(() => null)
 
-  // If 401, it means the user session expired or doesn't exist
+  if (response.ok && data && data.raw_url) {
+    console.log(`Gist created:`, data.raw_url)
+    App.show_gist_url(data.raw_url)
+    return data.raw_url
+  }
+
+  console.error(`Error saving gist:`, response.status, data)
+
+  // The session expired or never existed, so stop uploading until reconnected
   if (response.status === 401) {
-    console.log(`User needs to login first`)
+    App.github_connected = false
   }
 
   return null

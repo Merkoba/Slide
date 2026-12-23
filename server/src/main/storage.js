@@ -17,18 +17,32 @@ App.cutoff_storage_key = `slide.cutoff`
 App.delay_storage_key = `slide.delay`
 App.controls_storage_key = `slide.controls`
 
+// Read a stored value and pass it to on_value.
+// Storage can throw (blocked site data, private modes) and stored values can be corrupt,
+// so failures are logged and the default stays in place instead of breaking startup.
 App.load_storage = (what, on_value) => {
-  let value = localStorage.getItem(App[`${what}_storage_key`])
+  try {
+    let value = localStorage.getItem(App[`${what}_storage_key`])
 
-  if ([null, undefined].includes(value)) {
-    return
+    if ([null, undefined].includes(value)) {
+      return
+    }
+
+    on_value(value)
   }
-
-  on_value(value)
+  catch (err) {
+    console.error(`Failed to load ${what} from storage`, err)
+  }
 }
 
+// Write a value, ignoring storage errors like a full quota so the action still completes
 App.save_storage = (what, value) => {
-  localStorage.setItem(App[`${what}_storage_key`], value)
+  try {
+    localStorage.setItem(App[`${what}_storage_key`], value)
+  }
+  catch (err) {
+    console.error(`Failed to save ${what} to storage`, err)
+  }
 }
 
 // Load
@@ -144,7 +158,15 @@ App.stor_load_theme = () => {
 App.stor_load_eq = () => {
   App.load_storage(`eq`,
     (value) => {
-      App.eq = JSON.parse(value)
+      let eq = JSON.parse(value)
+
+      // Only accept an object with numeric bands, anything else keeps the default
+      let valid = eq && (typeof eq === `object`) &&
+        [eq.low, eq.mid, eq.high].every((n) => Number.isFinite(n))
+
+      if (valid) {
+        App.eq = {low: eq.low, mid: eq.mid, high: eq.high}
+      }
     },
   )
 }

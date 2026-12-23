@@ -158,11 +158,9 @@ App.do_save_snapshot = async (code = ``, title = ``) => {
       store.add(final_entry)
       App.prune_snapshots(store)
 
-      try {
+      // Gist uploads only happen after the user connects GitHub in settings
+      if (App.github_connected) {
         App.save_gist(JSON.stringify(raw_entry), App.filename(title))
-      }
-      catch (err) {
-        console.error(err)
       }
     }
   }

@@ -129,7 +129,11 @@ App.start_auto = async () => {
 }
 
 App.fetch_status_code = async () => {
-  const response = await fetch(App.auto_endpoint, {cache: `no-store`})
+  // Time out so a stalled endpoint can't leave fetch_in_flight stuck forever
+  const response = await fetch(App.auto_endpoint, {
+    cache: `no-store`,
+    signal: AbortSignal.timeout(App.auto_fetch_timeout_ms),
+  })
 
   if (!response.ok) {
     throw new Error(`Status endpoint returned ${response.status}`)

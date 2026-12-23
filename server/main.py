@@ -5,7 +5,7 @@ import atexit
 import logging
 from pathlib import Path
 from typing import Any
-from flask import Response, send_from_directory, render_template, request  # type: ignore
+from flask import Response, send_from_directory, render_template, request, session  # type: ignore
 import auto
 import utils
 from app import app
@@ -34,6 +34,7 @@ def index() -> Any:
         song_display=song_display,
         config=utils.CONFIG,
         commit_hash=utils.COMMIT_HASH,
+        github_connected="github_token" in session,
     )
 
 
@@ -95,6 +96,7 @@ def song_shortcut(song_name: str) -> Any:
         song_display=song_display,
         config=utils.CONFIG,
         commit_hash=utils.COMMIT_HASH,
+        github_connected="github_token" in session,
     )
 
 

@@ -218,13 +218,20 @@ App.init_player = async () => {
     let sd = `/samples`
     await registerSynthSounds()
     await registerSoundfonts()
-    await samples(`${sd}/tidal-drum-machines.json`)
-    await samples(`${sd}/piano.json`)
-    await samples(`${sd}/Dirt-Samples.json`)
-    await samples(`${sd}/vcsl.json`)
-    await samples(`${sd}/mridangam.json`)
-    await samples(`${sd}/strudel.json`)
+
+    // The sample maps share no sound names, so load order doesn't matter between them
+    await Promise.all([
+      samples(`${sd}/tidal-drum-machines.json`),
+      samples(`${sd}/piano.json`),
+      samples(`${sd}/Dirt-Samples.json`),
+      samples(`${sd}/vcsl.json`),
+      samples(`${sd}/mridangam.json`),
+      samples(`${sd}/strudel.json`),
+    ])
+
+    // Aliases are copied from already registered sounds, so this must run last
     await aliasBank(`${sd}/tidal-drum-machines-alias.json`)
+
     App.audio_started = true
     App.apply_volume()
     App.init_scope()
