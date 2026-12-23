@@ -1,8 +1,15 @@
 import * as strudelMini from "@strudel/mini"
 import {aliasBank} from "@strudel/webaudio"
+import {getSound, getSampleBuffer} from "superdough"
 App.play_state = `stopped`
 App.play_running = false
 App.last_playing = ``
+
+// Samples used in the first `wait` cycles are awaited before starting; the rest of the
+// `cycles` window keeps loading in the background while those first cycles play
+App.sample_preload_cycles = 4
+App.sample_preload_wait_cycles = 1
+App.sample_preload_timeout_ms = 6 * 1000
 
 App.setup_player = () => {
   App.setup_drawer()
@@ -249,8 +256,17 @@ App.run_eval = async (code) => {
   code = App.filter_code(code)
   App.set_input(code, false)
 
+  // When starting from a stopped/paused scheduler, hold off the clock until the samples
+  // are loaded: superdough silently drops notes whose sample isn't ready in time
+  let fresh_start = !App.scheduler.started
+
   try {
-    App.pattern = await App.evaluate(code)
+    App.pattern = await App.evaluate(code, !fresh_start)
+
+    if (App.pattern && fresh_start) {
+      await App.preload_samples(App.pattern)
+      await App.scheduler.start()
+    }
 
     if (App.pattern) {
       App.last_code = code
@@ -288,6 +304,69 @@ App.run_eval = async (code) => {
   }
 
   return {ok: true}
+}
+
+// Fetch and decode the samples the first few cycles will trigger, in parallel.
+// Uses superdough's own loader so the playback path later hits its buffer cache.
+App.preload_samples = async (pattern) => {
+  let haps = []
+
+  try {
+    haps = pattern.queryArc(0, App.sample_preload_cycles)
+  }
+  catch (err) {
+    console.warn(`Sample preload query failed`, err)
+    return
+  }
+
+  let jobs = new Map()
+  let urgent = new Set()
+
+  for (let hap of haps) {
+    let value = hap.value
+
+    if (!value || (typeof value !== `object`) || (typeof value.s !== `string`)) {
+      continue
+    }
+
+    // Same name resolution superdough does when the note plays
+    let s = value.bank ? `${value.bank}_${value.s}` : value.s
+    let sound = getSound(s)
+
+    if (sound?.data?.type !== `sample`) {
+      continue
+    }
+
+    let key = `${s}|${value.n ?? 0}|${value.note ?? ``}|${value.freq ?? ``}`
+
+    if (!jobs.has(key)) {
+      let job = getSampleBuffer({...value, s}, sound.data.samples).catch((err) => {
+        console.warn(`Failed to preload sample ${s}`, err)
+      })
+
+      jobs.set(key, job)
+    }
+
+    let begin = hap.whole ? hap.whole.begin.valueOf() : 0
+
+    if (begin < App.sample_preload_wait_cycles) {
+      urgent.add(jobs.get(key))
+    }
+  }
+
+  if (!urgent.size) {
+    return
+  }
+
+  App.set_status(`Loading samples...`)
+  let timeout_id
+
+  let timeout = new Promise((resolve) => {
+    timeout_id = setTimeout(resolve, App.sample_preload_timeout_ms)
+  })
+
+  await Promise.race([Promise.all(urgent), timeout])
+  clearTimeout(timeout_id)
 }
 
 App.rewind_player = (seconds = 1) => {
